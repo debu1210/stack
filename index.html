@@ -1,0 +1,3558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chrono Slice — Neon Katana Campaign</title>
+  <!-- CrazyGames HTML5 SDK v3 (Loads safely; offline/local fallback handled in CrazySDKBridge) -->
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" onerror="window.__cgSdkLoadFailed=true;"></script>
+  <style>
+    /* =========================================================================
+       1. RESET & CYBERPUNK THEME TOKENS
+       ========================================================================= */
+    :root {
+      --bg-deep: #040611;
+      --bg-panel: rgba(10, 15, 34, 0.88);
+      --bg-card: rgba(16, 24, 52, 0.78);
+      --border-cyan: rgba(56, 189, 248, 0.35);
+      --border-subtle: rgba(148, 163, 184, 0.22);
+      --cyan: #38bdf8;
+      --cyan-bright: #7dd3fc;
+      --magenta: #e879f9;
+      --gold: #fbbf24;
+      --red: #ef4444;
+      --green: #34d399;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text-main);
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* =========================================================================
+       2. IN-GAME HUD
+       ========================================================================= */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(10px, 2vw, 18px);
+      z-index: 15;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-left {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 120px;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(8, 13, 30, 0.72);
+      border: 1px solid var(--border-cyan);
+      border-radius: 12px;
+      padding: 6px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .coin-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.8);
+      flex-shrink: 0;
+    }
+
+    .hud-val {
+      font-size: clamp(15px, 2.2vw, 20px);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.4px;
+    }
+
+    .hud-sub {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--text-muted);
+    }
+
+    .lives-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .heart-icon, .shield-icon {
+      width: 24px;
+      height: 24px;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .heart-icon.lost {
+      opacity: 0.2;
+      transform: scale(0.8);
+      filter: grayscale(1);
+    }
+
+    /* Center Mission / Boss Bar */
+    .hud-center {
+      flex: 1;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mission-box {
+      width: 100%;
+      background: rgba(8, 13, 30, 0.78);
+      border: 1px solid var(--border-cyan);
+      border-radius: 14px;
+      padding: 8px 14px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .mission-box.boss-mode {
+      border-color: rgba(239, 68, 68, 0.65);
+      box-shadow: 0 0 24px rgba(239, 68, 68, 0.25);
+    }
+
+    .mission-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .mission-title {
+      font-size: clamp(11px, 1.8vw, 13px);
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--cyan-bright);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mission-box.boss-mode .mission-title {
+      color: #fca5a5;
+    }
+
+    .mission-target-text {
+      font-size: clamp(11px, 1.8vw, 13px);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.85);
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9, #38bdf8, #e879f9);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+      transition: width 0.18s ease-out;
+    }
+
+    .mission-box.boss-mode .progress-fill {
+      background: linear-gradient(90deg, #dc2626, #f97316, #fbbf24);
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.8);
+    }
+
+    .mission-sub-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .combo-badge {
+      display: none;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(232, 121, 249, 0.25), rgba(56, 189, 248, 0.25));
+      border: 1px solid rgba(232, 121, 249, 0.65);
+      color: #f5d0fe;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      text-shadow: 0 0 10px rgba(232, 121, 249, 0.8);
+    }
+
+    .hud-right {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(12, 19, 42, 0.8);
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(30, 41, 59, 0.92);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-btn svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+    }
+
+    /* Bottom Chrono Bar + Slow-Mo Button */
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 14px;
+      width: 100%;
+    }
+
+    .chrono-bar-panel {
+      flex: 1;
+      max-width: 280px;
+      background: rgba(8, 13, 30, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 14px;
+      padding: 8px 12px;
+      backdrop-filter: blur(8px);
+    }
+
+    .chrono-bar-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--cyan-bright);
+      margin-bottom: 5px;
+    }
+
+    .chrono-track {
+      width: 100%;
+      height: 9px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9);
+      overflow: hidden;
+    }
+
+    .chrono-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0284c7, #38bdf8, #a5f3fc);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+      transition: width 0.08s linear;
+    }
+
+    #chronoBtn {
+      pointer-events: auto;
+      position: relative;
+      padding: 12px 18px;
+      min-width: 152px;
+      border-radius: 16px;
+      border: 2px solid rgba(56, 189, 248, 0.65);
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(10, 15, 34, 0.92));
+      color: #e0f2fe;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(14, 165, 233, 0.35), inset 0 0 16px rgba(56, 189, 248, 0.2);
+      transition: transform 0.1s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      touch-action: none;
+    }
+
+    #chronoBtn.active {
+      transform: scale(0.95);
+      border-color: #a5f3fc;
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.9), inset 0 0 24px rgba(56, 189, 248, 0.5);
+    }
+
+    #chronoBtn.empty {
+      opacity: 0.45;
+      border-color: var(--border-subtle);
+      box-shadow: none;
+    }
+
+    .chrono-btn-main {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+
+    .chrono-btn-hint {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--cyan-bright);
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+
+    /* =========================================================================
+       3. OVERLAYS & HUB UI (GLASSMORPHISM)
+       ========================================================================= */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 6, 17, 0.82);
+      backdrop-filter: blur(10px);
+      z-index: 30;
+      padding: clamp(12px, 2.5vw, 24px);
+      overflow-y: auto;
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .hub-container {
+      width: 100%;
+      max-width: 960px;
+      max-height: 94vh;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: linear-gradient(165deg, rgba(13, 20, 44, 0.96), rgba(6, 10, 24, 0.98));
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 22px;
+      padding: clamp(16px, 2.8vw, 26px);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.8), 0 0 45px rgba(14, 165, 233, 0.14);
+      overflow-y: auto;
+    }
+
+    .hub-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      padding-bottom: 12px;
+    }
+
+    .brand-wrap {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-title {
+      font-size: clamp(26px, 4.5vw, 38px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      line-height: 1;
+      background: linear-gradient(135deg, #38bdf8 0%, #e0f2fe 45%, #e879f9 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.4));
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .hub-actions-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hub-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 780px) {
+      .hub-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel-box {
+      background: rgba(15, 23, 48, 0.62);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--cyan-bright);
+    }
+
+    /* 15-Level Campaign Map */
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 480px) {
+      .level-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .lvl-tile {
+      position: relative;
+      border-radius: 12px;
+      padding: 10px 6px;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: linear-gradient(155deg, rgba(22, 34, 68, 0.9), rgba(11, 17, 38, 0.95));
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .lvl-tile:hover:not(.locked) {
+      transform: translateY(-2px);
+      border-color: var(--cyan-bright);
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.25);
+    }
+
+    .lvl-tile.boss {
+      border-color: rgba(239, 68, 68, 0.6);
+      background: linear-gradient(155deg, rgba(69, 10, 26, 0.85), rgba(20, 8, 22, 0.95));
+    }
+
+    .lvl-tile.boss:hover:not(.locked) {
+      border-color: #fca5a5;
+      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.35);
+    }
+
+    .lvl-tile.locked {
+      opacity: 0.42;
+      cursor: not-allowed;
+      border-color: rgba(148, 163, 184, 0.18);
+      background: rgba(15, 23, 42, 0.55);
+    }
+
+    .lvl-tile.current {
+      border-color: var(--gold);
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.35);
+    }
+
+    .lvl-num {
+      font-size: 18px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .lvl-tag {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--cyan-bright);
+    }
+
+    .lvl-tile.boss .lvl-tag {
+      color: #fca5a5;
+    }
+
+    .lvl-stars {
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: #475569;
+    }
+
+    .lvl-stars .lit {
+      color: var(--gold);
+      text-shadow: 0 0 6px rgba(251, 191, 36, 0.7);
+    }
+
+    /* Mission Bounties */
+    .bounty-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .bounty-card {
+      background: rgba(10, 16, 36, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .bounty-card.ready {
+      border-color: rgba(52, 211, 153, 0.7);
+      box-shadow: 0 0 16px rgba(52, 211, 153, 0.18);
+    }
+
+    .bounty-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bounty-desc {
+      font-size: 12px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    .bounty-reward {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+
+    .bounty-bottom {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .bounty-bar-wrap {
+      flex: 1;
+      height: 7px;
+      background: rgba(30, 41, 59, 0.9);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bounty-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #34d399);
+      border-radius: 999px;
+    }
+
+    .bounty-count {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Standard Buttons */
+    .btn {
+      padding: 12px 18px;
+      border-radius: 13px;
+      border: none;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.12s ease, filter 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.4);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.12);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #ffffff;
+      box-shadow: 0 6px 22px rgba(245, 158, 11, 0.45);
+    }
+
+    .btn-gold:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+
+    .btn-green {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.4);
+    }
+
+    .btn-magenta {
+      background: linear-gradient(135deg, #c026d3, #7c3aed);
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(192, 38, 211, 0.4);
+    }
+
+    .btn-secondary {
+      background: rgba(30, 41, 59, 0.9);
+      color: #f1f5f9;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(51, 65, 85, 0.95);
+    }
+
+    .btn-sm {
+      padding: 7px 12px;
+      font-size: 11px;
+      border-radius: 9px;
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    .hidden-el {
+      display: none !important;
+    }
+
+    /* Modal Cards (Pause, Victory, Defeat, Shop, Simulated Ad) */
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      background: linear-gradient(160deg, rgba(14, 21, 46, 0.97), rgba(7, 11, 26, 0.99));
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 22px;
+      padding: clamp(20px, 3.5vw, 28px);
+      text-align: center;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.8), 0 0 40px rgba(14, 165, 233, 0.16);
+    }
+
+    .modal-card.wide {
+      max-width: 660px;
+      max-height: 90vh;
+      overflow-y: auto;
+      text-align: left;
+    }
+
+    .modal-title {
+      font-size: clamp(24px, 4.5vw, 32px);
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .modal-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+
+    .star-reveal {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin: 10px 0 18px;
+      font-size: 40px;
+    }
+
+    .star-slot {
+      color: #334155;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.3s ease;
+      transform: scale(0.7);
+    }
+
+    .star-slot.earned {
+      color: var(--gold);
+      transform: scale(1.15);
+      text-shadow: 0 0 22px rgba(251, 191, 36, 0.85);
+    }
+
+    .breakdown-box {
+      background: rgba(15, 23, 48, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .breakdown-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .breakdown-row.total {
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+      padding-top: 8px;
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--gold);
+    }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Shop Tabs */
+    .tab-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px;
+      border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      border-color: var(--cyan);
+      background: rgba(14, 165, 233, 0.22);
+      color: #ffffff;
+    }
+
+    .shop-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .shop-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: rgba(15, 23, 48, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+
+    .shop-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .shop-name {
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .shop-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .blade-swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      flex-shrink: 0;
+    }
+
+    .lvl-pips {
+      display: flex;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .pip {
+      width: 16px;
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(148, 163, 184, 0.25);
+    }
+
+    .pip.on {
+      background: var(--cyan);
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+    }
+
+    /* Ensure Shop always opens above Hub and Victory overlays */
+    #shopOverlay {
+      z-index: 50;
+    }
+
+    /* Simulated Ad Preview Overlay */
+    #simAdOverlay {
+      z-index: 100;
+      background: rgba(2, 4, 12, 0.94);
+    }
+
+    .ad-countdown {
+      font-size: 46px;
+      font-weight: 900;
+      color: var(--gold);
+      margin: 14px 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Non-blocking Toast Banner (Replaces alert()) */
+    #toastBanner {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: rgba(15, 23, 48, 0.96);
+      border: 1px solid var(--cyan);
+      color: #f8fafc;
+      padding: 10px 20px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+      z-index: 120;
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.22s ease;
+    }
+
+    #toastBanner.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-Viewport High-DPI Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Non-blocking Toast Message -->
+  <div id="toastBanner"></div>
+
+  <!-- In-Game HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="hud-pill">
+          <span class="coin-dot"></span>
+          <span class="hud-val" id="hudCoins">0</span>
+        </div>
+        <div class="lives-row" id="hudLives"></div>
+      </div>
+
+      <div class="hud-center">
+        <div class="mission-box" id="missionBox">
+          <div class="mission-header">
+            <span class="mission-title" id="hudLevelTitle">LVL 1: FIRST CUT</span>
+            <span class="mission-target-text" id="hudTargetText">0 / 12</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="hudProgressFill"></div>
+          </div>
+          <div class="mission-sub-row">
+            <span id="hudSubObjective">Slice Energy Cores</span>
+            <span id="hudTimerText"></span>
+          </div>
+        </div>
+        <div class="combo-badge" id="hudComboBadge">3x COMBO</div>
+      </div>
+
+      <div class="hud-right">
+        <button class="icon-btn" id="hudMuteBtn" title="Toggle Sound" aria-label="Toggle Sound"></button>
+        <button class="icon-btn" id="hudPauseBtn" title="Pause" aria-label="Pause">
+          <svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="chrono-bar-panel">
+        <div class="chrono-bar-header">
+          <span>CHRONO METER</span>
+          <span id="hudChronoPct">100%</span>
+        </div>
+        <div class="chrono-track">
+          <div class="chrono-fill" id="hudChronoFill"></div>
+        </div>
+      </div>
+
+      <button id="chronoBtn" aria-label="Hold for Slow-Mo">
+        <span class="chrono-btn-main">HOLD FOR SLOW-MO</span>
+        <span class="chrono-btn-hint">SPACE / SHIFT / RIGHT-CLICK</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Campaign Hub Overlay -->
+  <div class="overlay" id="hubOverlay">
+    <div class="hub-container">
+      <div class="hub-header">
+        <div class="brand-wrap">
+          <div class="brand-title">CHRONO SLICE</div>
+          <div class="brand-sub">Neon Katana Campaign • 15 Stages</div>
+        </div>
+        <div class="hub-actions-top">
+          <div class="hud-pill">
+            <span class="coin-dot"></span>
+            <span class="hud-val" id="hubCoins">0</span>
+          </div>
+          <button class="btn btn-magenta btn-sm" id="openShopBtn">ARMORY &amp; LAB</button>
+          <button class="btn btn-primary btn-sm" id="endlessBtn">ENDLESS</button>
+          <button class="icon-btn" id="hubMuteBtn" title="Toggle Sound" aria-label="Toggle Sound"></button>
+        </div>
+      </div>
+
+      <div class="hub-grid">
+        <!-- Left: 15-Level Campaign Map -->
+        <div class="panel-box">
+          <div class="panel-title-row">
+            <span class="panel-title">Campaign Sector Map</span>
+            <span class="hud-sub" id="hubStarsTotal">★ 0 / 45</span>
+          </div>
+          <div class="level-grid" id="levelGrid"></div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:4px;">
+            <span class="hud-sub" id="hubEndlessBest">Endless Best: 0</span>
+            <button class="btn btn-primary" id="quickPlayBtn">PLAY NEXT LEVEL</button>
+          </div>
+        </div>
+
+        <!-- Right: 3 Live Mission Bounties -->
+        <div class="panel-box">
+          <div class="panel-title-row">
+            <span class="panel-title">Live Mission Bounties</span>
+            <span class="hud-sub">Earn Bonus Coins</span>
+          </div>
+          <div class="bounty-list" id="bountyList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upgrade Lab & Blade Armory Modal -->
+  <div class="overlay hidden" id="shopOverlay">
+    <div class="modal-card wide">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:10px;">
+        <div>
+          <div class="modal-title" style="font-size:24px; margin:0; color:var(--cyan-bright);">ARMORY &amp; UPGRADE LAB</div>
+          <div class="hud-sub">Permanent Tech &amp; Katana Trails</div>
+        </div>
+        <div class="hud-pill">
+          <span class="coin-dot"></span>
+          <span class="hud-val" id="shopCoins">0</span>
+        </div>
+      </div>
+
+      <div class="tab-row">
+        <button class="tab-btn active" id="tabUpgradesBtn">UPGRADE LAB</button>
+        <button class="tab-btn" id="tabBladesBtn">BLADE ARMORY</button>
+      </div>
+
+      <div class="shop-list" id="shopList"></div>
+
+      <!-- Optional Supply Drop Crate (Hidden in BASIC_LAUNCH_MODE) -->
+      <div id="supplyDropBox" class="shop-item" style="border-color:rgba(251,191,36,0.5); margin-bottom:14px;">
+        <div class="shop-info">
+          <div class="shop-name" style="color:var(--gold);">SUPPLY DROP CRATE</div>
+          <div class="shop-desc" id="supplyDropDesc">Watch a short ad for +150 Bonus Coins</div>
+        </div>
+        <button class="btn btn-gold btn-sm" id="supplyDropBtn">+150 COINS (AD)</button>
+      </div>
+
+      <button class="btn btn-secondary btn-full" id="closeShopBtn">CLOSE</button>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div class="overlay hidden" id="pauseOverlay">
+    <div class="modal-card">
+      <div class="modal-title" style="color:var(--cyan-bright);">PAUSED</div>
+      <div class="modal-sub" id="pauseLevelLabel">Level 1</div>
+      <div class="btn-stack">
+        <button class="btn btn-primary" id="resumeBtn">RESUME</button>
+        <button class="btn btn-secondary" id="pauseRestartBtn">RESTART LEVEL</button>
+        <button class="btn btn-secondary" id="pauseHubBtn">CAMPAIGN MAP</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Overlay (2x Coins Hook) -->
+  <div class="overlay hidden" id="victoryOverlay">
+    <div class="modal-card">
+      <div class="modal-title" style="color:var(--green);">SECTOR CLEARED!</div>
+      <div class="modal-sub" id="victoryLevelName">Level 1: First Cut</div>
+
+      <div class="star-reveal" id="victoryStars">
+        <span class="star-slot">★</span>
+        <span class="star-slot">★</span>
+        <span class="star-slot">★</span>
+      </div>
+
+      <div class="breakdown-box">
+        <div class="breakdown-row"><span>Base Mission Reward</span><span id="vicBaseCoins">+50</span></div>
+        <div class="breakdown-row"><span>Star Rating Bonus</span><span id="vicStarCoins">+30</span></div>
+        <div class="breakdown-row"><span>Combo &amp; Tech Bonus</span><span id="vicComboCoins">+20</span></div>
+        <div class="breakdown-row total"><span>TOTAL EARNED</span><span id="vicTotalCoins">+100 COINS</span></div>
+      </div>
+
+      <div class="btn-stack">
+        <button class="btn btn-gold" id="claim2xBtn">CLAIM 2x COINS (WATCH AD)</button>
+        <button class="btn btn-primary" id="nextLevelBtn">NEXT LEVEL (CLAIM 1x)</button>
+        <button class="btn btn-secondary" id="vicHubBtn">CAMPAIGN MAP</button>
+        <button class="btn btn-secondary" id="vicShopBtn">ARMORY &amp; LAB</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Defeat / Sunk-Cost Revive Overlay -->
+  <div class="overlay hidden" id="defeatOverlay">
+    <div class="modal-card">
+      <div class="modal-title" style="color:var(--red);" id="defeatTitle">MISSION FAILED</div>
+      <div class="modal-sub" id="defeatReason">Void Mine Detonated • Progress: 65%</div>
+
+      <div class="btn-stack">
+        <button class="btn btn-gold" id="reviveAdBtn">WATCH AD TO REVIVE (+1 SHIELD &amp; +15s)</button>
+        <button class="btn btn-green" id="reviveCoinBtn">REVIVE FOR 80 COINS</button>
+        <button class="btn btn-primary" id="retryLevelBtn">RETRY LEVEL</button>
+        <button class="btn btn-secondary" id="defeatHubBtn">CAMPAIGN MAP</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Local Simulated Ad Preview Overlay (Only used outside CrazyGames live SDK) -->
+  <div class="overlay hidden" id="simAdOverlay">
+    <div class="modal-card">
+      <div class="modal-title" style="color:var(--gold); font-size:22px;">SIMULATED AD PREVIEW</div>
+      <div class="modal-sub" id="simAdTypeLabel">Local Test Mode • Audio Muted &amp; Game Paused</div>
+      <div class="ad-countdown" id="simAdCountdown">3</div>
+      <div class="btn-stack">
+        <button class="btn btn-secondary" id="simAdErrorBtn">SIMULATE AD ERROR (NO REWARD)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    /* =========================================================================
+       1. CRAZYGAMES CONFIGURATION & QA-COMPLIANT SDK v3 BRIDGE
+       ========================================================================= */
+    const CRAZY_CONFIG = {
+      // SET TO true BEFORE UPLOADING FOR CRAZYGAMES BASIC LAUNCH QA!
+      // Hides all Ad buttons. Set back to false for Full Launch monetization.
+      BASIC_LAUNCH_MODE: true,
+      MIDGAME_COOLDOWN_MS: 90000
+    };
+
+    const CrazySDKBridge = (() => {
+      let sdkInitialized = false;
+      let initPromise = null;
+      // Delay first midgame ad by cooldown so Level 1 clear transitions immediately
+      let lastMidgameTime = Date.now();
+      let rewardedWatchedThisTransition = false;
+      let simTimerId = null;
+
+      // Never access SDK.ad or SDK.game before SDK.init() resolves,
+      // because SDK v3 getters throw sdkNotInitialized if touched early.
+      function hasSDKRoot() {
+        return !window.__cgSdkLoadFailed &&
+          typeof window !== "undefined" &&
+          Boolean(window.CrazyGames && window.CrazyGames.SDK && typeof window.CrazyGames.SDK.init === "function");
+      }
+
+      function isLiveSDKReady() {
+        if (!sdkInitialized || !hasSDKRoot()) return false;
+        try {
+          // Only invoke live CrazyGames ad API when actually running on CrazyGames
+          return window.CrazyGames.SDK.environment === "crazygames";
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function init() {
+        if (sdkInitialized) return true;
+        if (initPromise) return initPromise;
+
+        initPromise = (async () => {
+          try {
+            if (!hasSDKRoot()) return false;
+            await window.CrazyGames.SDK.init();
+            sdkInitialized = true;
+            return true;
+          } catch (_) {
+            sdkInitialized = false;
+            return false;
+          }
+        })();
+
+        return initPromise;
+      }
+
+      function resetTransitionFlag() {
+        rewardedWatchedThisTransition = false;
+      }
+
+      function markRewardedWatched() {
+        rewardedWatchedThisTransition = true;
+      }
+
+      function gameplayStart() {
+        if (!isLiveSDKReady()) return;
+        try {
+          if (window.CrazyGames.SDK.game) {
+            window.CrazyGames.SDK.game.gameplayStart();
+          }
+        } catch (_) {}
+      }
+
+      function gameplayStop() {
+        if (!isLiveSDKReady()) return;
+        try {
+          if (window.CrazyGames.SDK.game) {
+            window.CrazyGames.SDK.game.gameplayStop();
+          }
+        } catch (_) {}
+      }
+
+      function happytime() {
+        if (!isLiveSDKReady()) return;
+        try {
+          if (window.CrazyGames.SDK.game) {
+            window.CrazyGames.SDK.game.happytime();
+          }
+        } catch (_) {}
+      }
+
+      function runSimulatedAd(type, onSuccess, onFail) {
+        if (simTimerId) {
+          clearInterval(simTimerId);
+          simTimerId = null;
+        }
+        const overlay = document.getElementById("simAdOverlay");
+        const countEl = document.getElementById("simAdCountdown");
+        const typeEl = document.getElementById("simAdTypeLabel");
+        const errBtn = document.getElementById("simAdErrorBtn");
+
+        isAdActive = true;
+        SoundEngine.setAdMute(true);
+        typeEl.textContent = `${type.toUpperCase()} AD (Local Preview) • Audio Muted`;
+        let secs = 3;
+        countEl.textContent = String(secs);
+        overlay.classList.remove("hidden");
+
+        let finished = false;
+        const cleanup = () => {
+          if (simTimerId) {
+            clearInterval(simTimerId);
+            simTimerId = null;
+          }
+          overlay.classList.add("hidden");
+          errBtn.onclick = null;
+          isAdActive = false;
+          SoundEngine.setAdMute(false);
+          lastFrameTime = performance.now();
+        };
+
+        errBtn.onclick = () => {
+          if (finished) return;
+          finished = true;
+          cleanup();
+          if (onFail) onFail("simulated_error");
+        };
+
+        simTimerId = setInterval(() => {
+          secs--;
+          if (secs <= 0) {
+            if (finished) return;
+            finished = true;
+            cleanup();
+            if (onSuccess) onSuccess();
+          } else {
+            countEl.textContent = String(secs);
+          }
+        }, 1000);
+      }
+
+      function requestRewardedAd(onReward, onFail) {
+        if (isAdActive) return;
+        if (CRAZY_CONFIG.BASIC_LAUNCH_MODE) {
+          if (onFail) onFail("basic_launch_mode");
+          return;
+        }
+
+        if (isLiveSDKReady()) {
+          let settled = false;
+          let started = false;
+          const finishFail = (err) => {
+            if (settled) return;
+            settled = true;
+            isAdActive = false;
+            SoundEngine.setAdMute(false);
+            lastFrameTime = performance.now();
+            if (onFail) onFail(err);
+          };
+          const watchdog = setTimeout(() => {
+            if (!started) finishFail("ad_timeout");
+          }, 3000);
+
+          try {
+            const maybePromise = window.CrazyGames.SDK.ad.requestAd("rewarded", {
+              adStarted: () => {
+                started = true;
+                clearTimeout(watchdog);
+                isAdActive = true;
+                SoundEngine.setAdMute(true);
+              },
+              adFinished: () => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(watchdog);
+                isAdActive = false;
+                SoundEngine.setAdMute(false);
+                lastFrameTime = performance.now();
+                rewardedWatchedThisTransition = true;
+                if (onReward) onReward();
+              },
+              adError: (err) => {
+                clearTimeout(watchdog);
+                finishFail(err);
+              }
+            });
+            if (maybePromise && typeof maybePromise.catch === "function") {
+              maybePromise.catch((err) => {
+                clearTimeout(watchdog);
+                finishFail(err);
+              });
+            }
+            return;
+          } catch (err) {
+            clearTimeout(watchdog);
+            finishFail(err);
+            return;
+          }
+        }
+
+        // Local browser test fallback
+        runSimulatedAd(
+          "rewarded",
+          () => {
+            rewardedWatchedThisTransition = true;
+            if (onReward) onReward();
+          },
+          (err) => {
+            if (onFail) onFail(err);
+          }
+        );
+      }
+
+      function requestMidgameAd(onDone) {
+        if (isAdActive) return;
+        const now = Date.now();
+        if (
+          CRAZY_CONFIG.BASIC_LAUNCH_MODE ||
+          rewardedWatchedThisTransition ||
+          now - lastMidgameTime < CRAZY_CONFIG.MIDGAME_COOLDOWN_MS
+        ) {
+          if (onDone) onDone();
+          return;
+        }
+
+        lastMidgameTime = now;
+
+        if (isLiveSDKReady()) {
+          let settled = false;
+          let started = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            isAdActive = false;
+            SoundEngine.setAdMute(false);
+            lastFrameTime = performance.now();
+            if (onDone) onDone();
+          };
+          const watchdog = setTimeout(() => {
+            if (!started) finish();
+          }, 2500);
+
+          try {
+            const maybePromise = window.CrazyGames.SDK.ad.requestAd("midgame", {
+              adStarted: () => {
+                started = true;
+                clearTimeout(watchdog);
+                isAdActive = true;
+                SoundEngine.setAdMute(true);
+              },
+              adFinished: () => {
+                clearTimeout(watchdog);
+                finish();
+              },
+              adError: () => {
+                clearTimeout(watchdog);
+                finish();
+              }
+            });
+            if (maybePromise && typeof maybePromise.catch === "function") {
+              maybePromise.catch(() => {
+                clearTimeout(watchdog);
+                finish();
+              });
+            }
+            return;
+          } catch (_) {
+            clearTimeout(watchdog);
+            finish();
+            return;
+          }
+        }
+
+        // Local browser test fallback
+        runSimulatedAd("midgame", () => { if (onDone) onDone(); }, () => { if (onDone) onDone(); });
+      }
+
+      return {
+        init,
+        resetTransitionFlag,
+        markRewardedWatched,
+        gameplayStart,
+        gameplayStop,
+        happytime,
+        requestRewardedAd,
+        requestMidgameAd
+      };
+    })();
+
+    /* =========================================================================
+       2. PROCEDURAL WEB AUDIO ENGINE (ZERO EXTERNAL AUDIO FILES)
+       ========================================================================= */
+    const SoundEngine = (() => {
+      let ctx = null;
+      let userMuted = false;
+      let adMuted = false;
+      let tabMuted = false;
+
+      function ensureCtx() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            try {
+              ctx = new AudioCtx();
+            } catch (_) {}
+          }
+        }
+        if (ctx && ctx.state === "suspended") {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function isMuted() {
+        return userMuted || adMuted || tabMuted;
+      }
+
+      function setUserMute(val) {
+        userMuted = Boolean(val);
+        updateMuteButtons();
+      }
+
+      function setAdMute(val) {
+        adMuted = Boolean(val);
+      }
+
+      function setTabMute(val) {
+        tabMuted = Boolean(val);
+      }
+
+      function tone(freq, endFreq, dur, type, vol, delay = 0) {
+        if (isMuted()) return;
+        const c = ensureCtx();
+        if (!c) return;
+        try {
+          const t0 = c.currentTime + delay;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t0);
+          if (endFreq && endFreq > 0) {
+            osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+          }
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t0);
+          osc.stop(t0 + dur + 0.02);
+        } catch (_) {}
+      }
+
+      function noiseBurst(dur, vol, filterFreq = 1200) {
+        if (isMuted()) return;
+        const c = ensureCtx();
+        if (!c) return;
+        try {
+          const bufSize = Math.floor(c.sampleRate * dur);
+          const buffer = c.createBuffer(1, bufSize, c.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+          }
+          const src = c.createBufferSource();
+          src.buffer = buffer;
+          const filter = c.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.value = filterFreq;
+          const gain = c.createGain();
+          gain.gain.setValueAtTime(vol, c.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(c.destination);
+          src.start();
+        } catch (_) {}
+      }
+
+      return {
+        unlock: () => ensureCtx(),
+        isUserMuted: () => userMuted,
+        setUserMute,
+        setAdMute,
+        setTabMute,
+        playClick: () => tone(520, 740, 0.06, "triangle", 0.12),
+        playSlice: (combo = 1) => {
+          const base = Math.min(1200, 380 + combo * 65);
+          tone(base, base * 1.65, 0.11, "sawtooth", 0.11);
+          noiseBurst(0.07, 0.09, 2600);
+        },
+        playGold: () => {
+          tone(880, 1320, 0.14, "sine", 0.16);
+          tone(1320, 1760, 0.18, "triangle", 0.14, 0.06);
+        },
+        playChronoPickup: () => {
+          tone(440, 880, 0.18, "sine", 0.14);
+          tone(660, 1180, 0.18, "sine", 0.1, 0.05);
+        },
+        playArmorClink: () => {
+          tone(280, 180, 0.09, "square", 0.13);
+          noiseBurst(0.05, 0.12, 1800);
+        },
+        playBossHit: () => {
+          tone(180, 95, 0.16, "sawtooth", 0.18);
+          tone(620, 320, 0.12, "triangle", 0.14);
+        },
+        playShieldBreak: () => {
+          tone(600, 180, 0.25, "sawtooth", 0.18);
+          noiseBurst(0.18, 0.18, 900);
+        },
+        playExplosion: () => {
+          tone(140, 32, 0.42, "sawtooth", 0.24);
+          noiseBurst(0.38, 0.28, 420);
+        },
+        playChronoStart: () => {
+          tone(420, 160, 0.22, "sine", 0.14);
+        },
+        playCoin: () => {
+          tone(988, 1318, 0.12, "sine", 0.14);
+          tone(1318, 1568, 0.16, "sine", 0.12, 0.06);
+        },
+        playVictoryFanfare: () => {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, i) => tone(n, n * 1.02, 0.24, "triangle", 0.16, i * 0.09));
+        },
+        playDefeat: () => {
+          tone(320, 220, 0.2, "sawtooth", 0.15, 0);
+          tone(220, 110, 0.35, "sawtooth", 0.16, 0.16);
+        }
+      };
+    })();
+
+    /* =========================================================================
+       3. GAME CONTENT: CAMPAIGN LEVELS, UPGRADES, BLADES, BOUNTIES & CORES
+       ========================================================================= */
+    const CAMPAIGN_LEVELS = [
+      { id: 1,  name: "First Cut",        target: 12, timeLimit: 0,  mineRate: 0.00, armorRate: 0.00, goldNeed: 0, comboNeed: 0, spawnMs: 1250, speedMul: 0.90, reward: 55,  boss: false, hint: "Swipe across glowing Neon Cores!" },
+      { id: 2,  name: "Red Signal",       target: 16, timeLimit: 0,  mineRate: 0.14, armorRate: 0.00, goldNeed: 0, comboNeed: 0, spawnMs: 1180, speedMul: 0.96, reward: 65,  boss: false, hint: "Avoid slicing Red Void Mines!" },
+      { id: 3,  name: "Blade Rhythm",     target: 18, timeLimit: 0,  mineRate: 0.15, armorRate: 0.00, goldNeed: 0, comboNeed: 3, spawnMs: 1120, speedMul: 1.00, reward: 75,  boss: false, hint: "Slice 3 cores in one swipe!" },
+      { id: 4,  name: "Gold Rush",        target: 16, timeLimit: 0,  mineRate: 0.15, armorRate: 0.05, goldNeed: 2, comboNeed: 0, spawnMs: 1080, speedMul: 1.02, reward: 90,  boss: false, hint: "Slice 2 Gold Novas + 16 Cores" },
+      { id: 5,  name: "Sentinel-01",      target: 12, timeLimit: 45, mineRate: 0.25, armorRate: 0.00, goldNeed: 0, comboNeed: 0, spawnMs: 1450, speedMul: 1.05, reward: 140, boss: true,  bossHp: 12, hint: "BOSS: Slice the core! Use Slow-Mo!" },
+      { id: 6,  name: "Iron Shell",       target: 20, timeLimit: 0,  mineRate: 0.16, armorRate: 0.22, goldNeed: 0, comboNeed: 0, spawnMs: 1050, speedMul: 1.06, reward: 95,  boss: false, hint: "Armored Cores take 2 slices!" },
+      { id: 7,  name: "Combo Surge",      target: 22, timeLimit: 0,  mineRate: 0.18, armorRate: 0.18, goldNeed: 0, comboNeed: 4, spawnMs: 1000, speedMul: 1.08, reward: 110, boss: false, hint: "Chain a 4x Combo swipe!" },
+      { id: 8,  name: "Minefield Dash",   target: 24, timeLimit: 52, mineRate: 0.24, armorRate: 0.15, goldNeed: 0, comboNeed: 0, spawnMs: 940,  speedMul: 1.12, reward: 120, boss: false, hint: "Beat the clock & dodge mines!" },
+      { id: 9,  name: "Hyper Velocity",   target: 26, timeLimit: 0,  mineRate: 0.20, armorRate: 0.24, goldNeed: 0, comboNeed: 0, spawnMs: 920,  speedMul: 1.18, reward: 130, boss: false, hint: "High-speed launch protocol!" },
+      { id: 10, name: "Aegis Overlord",   target: 20, timeLimit: 55, mineRate: 0.30, armorRate: 0.10, goldNeed: 0, comboNeed: 0, spawnMs: 1280, speedMul: 1.15, reward: 220, boss: true,  bossHp: 20, hint: "BOSS: Break Aegis in 2 phases!" },
+      { id: 11, name: "Plasma Storm",     target: 28, timeLimit: 0,  mineRate: 0.22, armorRate: 0.28, goldNeed: 0, comboNeed: 0, spawnMs: 880,  speedMul: 1.20, reward: 145, boss: false, hint: "Dense armored core waves!" },
+      { id: 12, name: "Midas Protocol",   target: 25, timeLimit: 58, mineRate: 0.20, armorRate: 0.18, goldNeed: 4, comboNeed: 0, spawnMs: 880,  speedMul: 1.18, reward: 165, boss: false, hint: "Slice 4 Gold Novas before time runs out!" },
+      { id: 13, name: "Zero Margin",      target: 30, timeLimit: 0,  mineRate: 0.25, armorRate: 0.25, goldNeed: 0, comboNeed: 5, spawnMs: 840,  speedMul: 1.24, reward: 180, boss: false, hint: "Land a massive 5x Combo!" },
+      { id: 14, name: "Overclocked",      target: 34, timeLimit: 58, mineRate: 0.26, armorRate: 0.30, goldNeed: 0, comboNeed: 0, spawnMs: 800,  speedMul: 1.28, reward: 200, boss: false, hint: "Final gauntlet before the Emperor!" },
+      { id: 15, name: "Chrono Emperor",   target: 30, timeLimit: 65, mineRate: 0.35, armorRate: 0.20, goldNeed: 0, comboNeed: 0, spawnMs: 1120, speedMul: 1.25, reward: 360, boss: true,  bossHp: 30, hint: "FINAL BOSS: Master Bullet Time!" }
+    ];
+
+    const UPGRADE_DEFS = [
+      { id: "chrono", name: "Chrono Capacitor", desc: "Slower Bullet-Time drain & faster recharge.", maxLvl: 5, baseCost: 60,  stepCost: 55 },
+      { id: "blade",  name: "Plasma Edge",      desc: "Wider katana slice arc & bigger combo window.", maxLvl: 5, baseCost: 70,  stepCost: 60 },
+      { id: "shield", name: "Aegis Shield",     desc: "Start stages with shields that block mines/misses.", maxLvl: 3, baseCost: 110, stepCost: 130 },
+      { id: "greed",  name: "Coin Multiplier",  desc: "+15% bonus Coins from every level & core.", maxLvl: 5, baseCost: 80,  stepCost: 70 }
+    ];
+
+    const BLADE_DEFS = [
+      { id: "cyber",     name: "Cyber Cyan",     desc: "Standard high-frequency plasma katana.", cost: 0,    color: "#38bdf8", glow: "#0ea5e9", core: "#e0f2fe" },
+      { id: "crimson",   name: "Crimson Oni",    desc: "Searing laser-red demon edge.",          cost: 160,  color: "#f43f5e", glow: "#dc2626", core: "#ffe4e6" },
+      { id: "solar",     name: "Solar Flare",    desc: "Molten gold photon trail.",              cost: 340,  color: "#fbbf24", glow: "#d97706", core: "#fef9c3" },
+      { id: "void",      name: "Void Phantom",   desc: "Ultraviolet neon shadow blade.",         cost: 580,  color: "#e879f9", glow: "#9333ea", core: "#fae8ff" },
+      { id: "prismatic", name: "Prismatic Nova", desc: "Dynamic shifting spectrum katana.",      cost: 950,  color: "#34d399", glow: "#38bdf8", core: "#ffffff", rainbow: true }
+    ];
+
+    const CORE_TYPES = {
+      CYAN:    { id: "cyan",    r: 28, color: "#38bdf8", glow: "#0284c7", points: 10, coins: 1, hp: 1, shape: "diamond" },
+      MAGENTA: { id: "magenta", r: 26, color: "#e879f9", glow: "#a21caf", points: 15, coins: 2, hp: 1, shape: "hex" },
+      GOLD:    { id: "gold",    r: 24, color: "#fbbf24", glow: "#d97706", points: 40, coins: 6, hp: 1, shape: "star" },
+      CHRONO:  { id: "chrono",  r: 25, color: "#2dd4bf", glow: "#0f766e", points: 20, coins: 2, hp: 1, shape: "crystal" },
+      ARMOR:   { id: "armor",   r: 32, color: "#a78bfa", glow: "#6d28d9", points: 30, coins: 4, hp: 2, shape: "octagon" },
+      MINE:    { id: "mine",    r: 27, color: "#ef4444", glow: "#991b1b", points: 0,  coins: 0, hp: 1, shape: "mine" }
+    };
+
+    const BOUNTY_POOL = [
+      { type: "slice_total",  desc: "Slice 35 Energy Cores",        target: 35, reward: 65 },
+      { type: "slice_total",  desc: "Slice 75 Energy Cores",        target: 75, reward: 120 },
+      { type: "combo_3",      desc: "Land 5 Combos (3x or higher)", target: 5,  reward: 85 },
+      { type: "gold_slice",   desc: "Slice 6 Gold Novas",           target: 6,  reward: 95 },
+      { type: "armor_break",  desc: "Shatter 10 Armored Cores",     target: 10, reward: 110 },
+      { type: "chrono_slice", desc: "Slice 15 Cores in Slow-Mo",    target: 15, reward: 90 },
+      { type: "level_clear",  desc: "Clear 2 Campaign Sectors",     target: 2,  reward: 100 }
+    ];
+
+    /* =========================================================================
+       4. PERSISTENT SAVE DATA (localStorage WITH SAFE FALLBACK)
+       ========================================================================= */
+    const SAVE_KEY = "chrono_slice_save_v2";
+
+    function createDefaultSave() {
+      return {
+        coins: 40,
+        unlockedLevel: 1,
+        stars: {},
+        endlessBest: 0,
+        upgrades: { chrono: 0, blade: 0, shield: 0, greed: 0 },
+        ownedBlades: ["cyber"],
+        equippedBlade: "cyber",
+        bounties: [
+          { id: 1, type: "slice_total", desc: "Slice 35 Energy Cores", target: 35, progress: 0, reward: 65 },
+          { id: 2, type: "combo_3",     desc: "Land 5 Combos (3x or higher)", target: 5, progress: 0, reward: 85 },
+          { id: 3, type: "gold_slice",  desc: "Slice 6 Gold Novas", target: 6, progress: 0, reward: 95 }
+        ],
+        nextBountyId: 4,
+        lastSupplyDrop: 0,
+        muted: false
+      };
+    }
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return createDefaultSave();
+        const parsed = JSON.parse(raw);
+        const def = createDefaultSave();
+        return {
+          ...def,
+          ...parsed,
+          upgrades: { ...def.upgrades, ...(parsed.upgrades || {}) },
+          stars: { ...(parsed.stars || {}) },
+          ownedBlades: Array.isArray(parsed.ownedBlades) && parsed.ownedBlades.length ? parsed.ownedBlades : def.ownedBlades,
+          bounties: Array.isArray(parsed.bounties) && parsed.bounties.length === 3 ? parsed.bounties : def.bounties
+        };
+      } catch (_) {
+        return createDefaultSave();
+      }
+    }
+
+    let saveData = loadSave();
+
+    function persistSave() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+      } catch (_) {}
+    }
+
+    function addBountyProgress(type, amount = 1) {
+      let changed = false;
+      for (const b of saveData.bounties) {
+        if (b.type === type && b.progress < b.target) {
+          b.progress = Math.min(b.target, b.progress + amount);
+          changed = true;
+        }
+      }
+      if (changed) persistSave();
+    }
+
+    function getCoinMultiplier() {
+      return 1 + (saveData.upgrades.greed || 0) * 0.15;
+    }
+
+    function getBladeHitBonus() {
+      return (saveData.upgrades.blade || 0) * 5;
+    }
+
+    function getEquippedBlade() {
+      return BLADE_DEFS.find((b) => b.id === saveData.equippedBlade) || BLADE_DEFS[0];
+    }
+
+    /* =========================================================================
+       5. DOM REFERENCES & UI HELPERS
+       ========================================================================= */
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const hudEl = document.getElementById("hud");
+    const hubOverlay = document.getElementById("hubOverlay");
+    const shopOverlay = document.getElementById("shopOverlay");
+    const pauseOverlay = document.getElementById("pauseOverlay");
+    const victoryOverlay = document.getElementById("victoryOverlay");
+    const defeatOverlay = document.getElementById("defeatOverlay");
+
+    const hudCoinsEl = document.getElementById("hudCoins");
+    const hudLivesEl = document.getElementById("hudLives");
+    const missionBoxEl = document.getElementById("missionBox");
+    const hudLevelTitleEl = document.getElementById("hudLevelTitle");
+    const hudTargetTextEl = document.getElementById("hudTargetText");
+    const hudProgressFillEl = document.getElementById("hudProgressFill");
+    const hudSubObjectiveEl = document.getElementById("hudSubObjective");
+    const hudTimerTextEl = document.getElementById("hudTimerText");
+    const hudComboBadgeEl = document.getElementById("hudComboBadge");
+    const hudChronoPctEl = document.getElementById("hudChronoPct");
+    const hudChronoFillEl = document.getElementById("hudChronoFill");
+    const chronoBtn = document.getElementById("chronoBtn");
+    const toastBanner = document.getElementById("toastBanner");
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastBanner.textContent = msg;
+      toastBanner.classList.add("show");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastBanner.classList.remove("show");
+      }, 2400);
+    }
+
+    const SVG_VOL_ON = '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>';
+    const SVG_VOL_OFF = '<svg viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>';
+
+    function updateMuteButtons() {
+      const icon = SoundEngine.isUserMuted() ? SVG_VOL_OFF : SVG_VOL_ON;
+      document.getElementById("hudMuteBtn").innerHTML = icon;
+      document.getElementById("hubMuteBtn").innerHTML = icon;
+    }
+
+    function toggleMute() {
+      SoundEngine.unlock();
+      const next = !SoundEngine.isUserMuted();
+      SoundEngine.setUserMute(next);
+      saveData.muted = next;
+      persistSave();
+      if (!next) SoundEngine.playClick();
+    }
+
+    /* =========================================================================
+       6. GAME STATE & ENTITIES
+       ========================================================================= */
+    const STATE = {
+      HUB: "HUB",
+      PLAYING: "PLAYING",
+      PAUSED: "PAUSED",
+      VICTORY: "VICTORY",
+      DEFEAT: "DEFEAT"
+    };
+
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+    let gameState = STATE.HUB;
+    let currentMode = "campaign"; // "campaign" | "endless"
+    let currentLevelObj = CAMPAIGN_LEVELS[0];
+    let isAdActive = false;
+
+    // Gameplay stats for current run
+    let lives = 3;
+    let maxLives = 3;
+    let shields = 0;
+    let coresSliced = 0;
+    let goldSliced = 0;
+    let endlessScore = 0;
+    let runCoins = 0;
+    let timeLeft = 0;
+    let runElapsed = 0;
+    let spawnTimer = 0;
+
+    // Combo tracking
+    let swipeComboCount = 0;
+    let swipeComboWindow = 0;
+    let maxComboRun = 0;
+    let comboBadgeTimer = 0;
+
+    // Chrono Slow-Mo
+    let chronoMeter = 100;
+    let chronoActive = false;
+    let chronoKey = false;
+    let chronoMouse = false;
+    let chronoBtnDown = false;
+    let timeScale = 1.0;
+
+    // Juicy feedback state
+    let hitStopTimer = 0;
+    let shakeMag = 0;
+    let shakeTime = 0;
+    let flashColor = "#ffffff";
+    let flashAlpha = 0;
+    let invulnTimer = 0;
+    let revivedThisAttempt = false;
+    let bossDefeating = false;
+    let pendingVictoryCoins = 0;
+    let claimed2xThisVictory = false;
+    let currentShopTab = "upgrades";
+
+    // Active entities
+    let cores = [];
+    let halves = [];
+    let particles = [];
+    let rings = [];
+    let floaters = [];
+    let trail = [];
+    let ambientDust = [];
+    let boss = null;
+
+    // Input tracking
+    let isSlicing = false;
+    let activePointerId = null;
+    let lastPtrX = 0;
+    let lastPtrY = 0;
+    let lastFrameTime = performance.now();
+    let globalClock = 0;
+
+    /* =========================================================================
+       7. CANVAS RESIZE & AMBIENT BACKGROUND
+       ========================================================================= */
+    function initAmbientDust() {
+      ambientDust = [];
+      for (let i = 0; i < 42; i++) {
+        ambientDust.push({
+          x: Math.random() * viewW,
+          y: Math.random() * viewH,
+          r: 1 + Math.random() * 2.2,
+          vy: -10 - Math.random() * 22,
+          alpha: 0.15 + Math.random() * 0.45,
+          hue: Math.random() < 0.5 ? "#38bdf8" : "#e879f9"
+        });
+      }
+    }
+
+    function resizeCanvas() {
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (ambientDust.length === 0) initAmbientDust();
+    }
+
+    /* =========================================================================
+       8. HUB, SHOP & HUD RENDERING
+       ========================================================================= */
+    function renderHub() {
+      document.getElementById("hubCoins").textContent = saveData.coins.toLocaleString();
+      document.getElementById("hubEndlessBest").textContent = `Endless Best: ${saveData.endlessBest.toLocaleString()}`;
+
+      let totalStars = 0;
+      for (const lvl of CAMPAIGN_LEVELS) {
+        totalStars += saveData.stars[lvl.id] || 0;
+      }
+      document.getElementById("hubStarsTotal").textContent = `★ ${totalStars} / ${CAMPAIGN_LEVELS.length * 3}`;
+
+      // Render 15-Level Campaign Grid
+      const grid = document.getElementById("levelGrid");
+      grid.innerHTML = "";
+      for (const lvl of CAMPAIGN_LEVELS) {
+        const unlocked = lvl.id <= saveData.unlockedLevel;
+        const earned = saveData.stars[lvl.id] || 0;
+        const tile = document.createElement("button");
+        tile.className = "lvl-tile" +
+          (lvl.boss ? " boss" : "") +
+          (!unlocked ? " locked" : "") +
+          (lvl.id === saveData.unlockedLevel ? " current" : "");
+
+        let starsHtml = "";
+        for (let s = 1; s <= 3; s++) {
+          starsHtml += `<span class="${s <= earned ? "lit" : ""}">★</span>`;
+        }
+
+        tile.innerHTML = `
+          <span class="lvl-num">${unlocked ? lvl.id : "🔒"}</span>
+          <span class="lvl-tag">${lvl.boss ? "BOSS" : (lvl.timeLimit ? "TIMED" : "SECTOR")}</span>
+          <span class="lvl-stars">${starsHtml}</span>
+        `;
+
+        if (unlocked) {
+          tile.onclick = () => {
+            SoundEngine.unlock();
+            SoundEngine.playClick();
+            startCampaignLevel(lvl.id);
+          };
+        }
+        grid.appendChild(tile);
+      }
+
+      const nextId = Math.min(saveData.unlockedLevel, CAMPAIGN_LEVELS.length);
+      document.getElementById("quickPlayBtn").textContent = `PLAY LEVEL ${nextId}`;
+
+      // Render 3 Live Mission Bounties
+      const bList = document.getElementById("bountyList");
+      bList.innerHTML = "";
+      saveData.bounties.forEach((b, idx) => {
+        const done = b.progress >= b.target;
+        const pct = Math.min(100, Math.round((b.progress / b.target) * 100));
+        const card = document.createElement("div");
+        card.className = "bounty-card" + (done ? " ready" : "");
+        card.innerHTML = `
+          <div class="bounty-top">
+            <span class="bounty-desc">${b.desc}</span>
+            <span class="bounty-reward">+${b.reward} COINS</span>
+          </div>
+          <div class="bounty-bottom">
+            <div class="bounty-bar-wrap">
+              <div class="bounty-bar-fill" style="width:${pct}%"></div>
+            </div>
+            ${done
+              ? `<button class="btn btn-green btn-sm" data-claim-idx="${idx}">CLAIM</button>`
+              : `<span class="bounty-count">${b.progress}/${b.target}</span>`}
+          </div>
+        `;
+        bList.appendChild(card);
+      });
+
+      bList.querySelectorAll("[data-claim-idx]").forEach((btn) => {
+        btn.onclick = () => {
+          const i = Number(btn.getAttribute("data-claim-idx"));
+          claimBounty(i);
+        };
+      });
+    }
+
+    function claimBounty(idx) {
+      const b = saveData.bounties[idx];
+      if (!b || b.progress < b.target) return;
+      SoundEngine.playCoin();
+      saveData.coins += b.reward;
+      showToast(`Bounty Claimed! +${b.reward} Coins`);
+
+      // Roll a fresh bounty that isn't currently active
+      const activeTypes = new Set(saveData.bounties.map((x) => x.desc));
+      const candidates = BOUNTY_POOL.filter((p) => !activeTypes.has(p.desc));
+      const pick = candidates[Math.floor(Math.random() * candidates.length)] || BOUNTY_POOL[0];
+      saveData.bounties[idx] = {
+        id: saveData.nextBountyId++,
+        type: pick.type,
+        desc: pick.desc,
+        target: pick.target,
+        progress: 0,
+        reward: pick.reward
+      };
+      persistSave();
+      renderHub();
+    }
+
+    function renderShop() {
+      document.getElementById("shopCoins").textContent = saveData.coins.toLocaleString();
+      document.getElementById("tabUpgradesBtn").classList.toggle("active", currentShopTab === "upgrades");
+      document.getElementById("tabBladesBtn").classList.toggle("active", currentShopTab === "blades");
+
+      const list = document.getElementById("shopList");
+      list.innerHTML = "";
+
+      if (currentShopTab === "upgrades") {
+        for (const up of UPGRADE_DEFS) {
+          const lvl = saveData.upgrades[up.id] || 0;
+          const maxed = lvl >= up.maxLvl;
+          const cost = up.baseCost + lvl * up.stepCost;
+
+          let pips = "";
+          for (let i = 0; i < up.maxLvl; i++) {
+            pips += `<span class="pip ${i < lvl ? "on" : ""}"></span>`;
+          }
+
+          const row = document.createElement("div");
+          row.className = "shop-item";
+          row.innerHTML = `
+            <div class="shop-info">
+              <div class="shop-name">${up.name} <span class="hud-sub">LVL ${lvl}/${up.maxLvl}</span></div>
+              <div class="shop-desc">${up.desc}</div>
+              <div class="lvl-pips">${pips}</div>
+            </div>
+            <button class="btn ${maxed ? "btn-secondary" : "btn-primary"} btn-sm" ${maxed ? "disabled" : ""}>
+              ${maxed ? "MAXED" : `${cost} COINS`}
+            </button>
+          `;
+
+          if (!maxed) {
+            row.querySelector("button").onclick = () => {
+              if (saveData.coins < cost) {
+                showToast(`Need ${cost - saveData.coins} more Coins!`);
+                SoundEngine.playArmorClink();
+                return;
+              }
+              saveData.coins -= cost;
+              saveData.upgrades[up.id] = lvl + 1;
+              persistSave();
+              SoundEngine.playCoin();
+              showToast(`${up.name} upgraded to LVL ${lvl + 1}!`);
+              renderShop();
+              renderHub();
+            };
+          }
+          list.appendChild(row);
+        }
+      } else {
+        for (const bl of BLADE_DEFS) {
+          const owned = saveData.ownedBlades.includes(bl.id);
+          const equipped = saveData.equippedBlade === bl.id;
+          const swatchBg = bl.rainbow
+            ? "conic-gradient(#38bdf8, #e879f9, #fbbf24, #34d399, #38bdf8)"
+            : `radial-gradient(circle, ${bl.core}, ${bl.color})`;
+
+          const row = document.createElement("div");
+          row.className = "shop-item";
+          row.innerHTML = `
+            <div class="shop-info">
+              <div class="shop-name">
+                <span class="blade-swatch" style="background:${swatchBg}; box-shadow:0 0 12px ${bl.glow};"></span>
+                ${bl.name}
+              </div>
+              <div class="shop-desc">${bl.desc}</div>
+            </div>
+            <button class="btn ${equipped ? "btn-green" : (owned ? "btn-secondary" : "btn-gold")} btn-sm" ${equipped ? "disabled" : ""}>
+              ${equipped ? "EQUIPPED" : (owned ? "EQUIP" : `${bl.cost} COINS`)}
+            </button>
+          `;
+
+          if (!equipped) {
+            row.querySelector("button").onclick = () => {
+              if (owned) {
+                saveData.equippedBlade = bl.id;
+                persistSave();
+                SoundEngine.playClick();
+                renderShop();
+              } else {
+                if (saveData.coins < bl.cost) {
+                  showToast(`Need ${bl.cost - saveData.coins} more Coins!`);
+                  SoundEngine.playArmorClink();
+                  return;
+                }
+                saveData.coins -= bl.cost;
+                saveData.ownedBlades.push(bl.id);
+                saveData.equippedBlade = bl.id;
+                persistSave();
+                SoundEngine.playCoin();
+                showToast(`Unlocked & Equipped ${bl.name}!`);
+                renderShop();
+                renderHub();
+              }
+            };
+          }
+          list.appendChild(row);
+        }
+      }
+
+      // Supply Drop Crate (QA-compliant: hidden in BASIC_LAUNCH_MODE, 3-minute cooldown)
+      const supplyBox = document.getElementById("supplyDropBox");
+      const supplyBtn = document.getElementById("supplyDropBtn");
+      const supplyDesc = document.getElementById("supplyDropDesc");
+      if (CRAZY_CONFIG.BASIC_LAUNCH_MODE) {
+        supplyBox.classList.add("hidden-el");
+      } else {
+        supplyBox.classList.remove("hidden-el");
+        const cdMs = 180000;
+        const elapsed = Date.now() - (saveData.lastSupplyDrop || 0);
+        if (elapsed < cdMs) {
+          const left = Math.ceil((cdMs - elapsed) / 1000);
+          supplyBtn.disabled = true;
+          supplyBtn.textContent = `READY IN ${left}s`;
+          supplyDesc.textContent = "Supply crate recharging...";
+        } else {
+          supplyBtn.disabled = false;
+          supplyBtn.textContent = "+150 COINS (AD)";
+          supplyDesc.textContent = "Watch a short ad for +150 Bonus Coins";
+        }
+      }
+    }
+
+    function updateHUD() {
+      hudCoinsEl.textContent = (saveData.coins + runCoins).toLocaleString();
+
+      // Render Lives + Aegis Shields
+      let livesHtml = "";
+      for (let i = 0; i < maxLives; i++) {
+        const lost = i >= lives ? " lost" : "";
+        livesHtml += `<svg class="heart-icon${lost}" viewBox="0 0 24 24" fill="#ef4444"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+      }
+      for (let s = 0; s < shields; s++) {
+        livesHtml += `<svg class="shield-icon" viewBox="0 0 24 24" fill="#38bdf8"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>`;
+      }
+      hudLivesEl.innerHTML = livesHtml;
+
+      // Mission / Boss / Endless Progress
+      if (currentMode === "endless") {
+        missionBoxEl.classList.remove("boss-mode");
+        hudLevelTitleEl.textContent = "ENDLESS OVERDRIVE";
+        hudTargetTextEl.textContent = `SCORE: ${endlessScore.toLocaleString()}`;
+        const best = Math.max(saveData.endlessBest, endlessScore);
+        hudProgressFillEl.style.width = `${best > 0 ? Math.min(100, (endlessScore / best) * 100) : 100}%`;
+        hudSubObjectiveEl.textContent = `Best: ${best.toLocaleString()} • Cores: ${coresSliced}`;
+        hudTimerTextEl.textContent = "";
+      } else if (currentLevelObj.boss) {
+        missionBoxEl.classList.add("boss-mode");
+        hudLevelTitleEl.textContent = `BOSS: ${currentLevelObj.name}`;
+        const hp = boss ? Math.max(0, boss.hp) : 0;
+        const maxHp = currentLevelObj.bossHp;
+        hudTargetTextEl.textContent = `HP ${hp} / ${maxHp}`;
+        hudProgressFillEl.style.width = `${(hp / maxHp) * 100}%`;
+        hudSubObjectiveEl.textContent = boss ? `Phase ${boss.phase} • Slice Core!` : "Boss Shattered!";
+        hudTimerTextEl.textContent = currentLevelObj.timeLimit > 0 ? `${Math.ceil(timeLeft)}s` : "";
+      } else {
+        missionBoxEl.classList.remove("boss-mode");
+        hudLevelTitleEl.textContent = `LVL ${currentLevelObj.id}: ${currentLevelObj.name}`;
+        const coresDone = coresSliced >= currentLevelObj.target;
+        if (coresDone && currentLevelObj.goldNeed > 0 && goldSliced < currentLevelObj.goldNeed) {
+          hudTargetTextEl.textContent = `GOLD ${goldSliced} / ${currentLevelObj.goldNeed}`;
+          hudProgressFillEl.style.width = `${Math.min(100, (goldSliced / currentLevelObj.goldNeed) * 100)}%`;
+        } else if (coresDone && currentLevelObj.comboNeed > 0 && maxComboRun < currentLevelObj.comboNeed) {
+          hudTargetTextEl.textContent = `NEED ${currentLevelObj.comboNeed}x COMBO`;
+          hudProgressFillEl.style.width = `${Math.min(100, (maxComboRun / currentLevelObj.comboNeed) * 100)}%`;
+        } else {
+          hudTargetTextEl.textContent = `${Math.min(coresSliced, currentLevelObj.target)} / ${currentLevelObj.target} CORES`;
+          hudProgressFillEl.style.width = `${Math.min(100, (coresSliced / currentLevelObj.target) * 100)}%`;
+        }
+        let sub = currentLevelObj.hint;
+        if (currentLevelObj.goldNeed > 0) sub = `Gold Novas: ${goldSliced}/${currentLevelObj.goldNeed}`;
+        else if (currentLevelObj.comboNeed > 0) sub = `Max Combo: ${maxComboRun}x / ${currentLevelObj.comboNeed}x`;
+        hudSubObjectiveEl.textContent = sub;
+        hudTimerTextEl.textContent = currentLevelObj.timeLimit > 0 ? `${Math.ceil(timeLeft)}s` : "";
+      }
+    }
+
+    function getRunProgressRatio() {
+      if (currentMode === "endless") return endlessScore >= 250 ? 0.6 : 0.2;
+      if (currentLevelObj.boss) {
+        if (!boss) return 1;
+        return 1 - boss.hp / currentLevelObj.bossHp;
+      }
+      return Math.min(1, coresSliced / currentLevelObj.target);
+    }
+
+    /* =========================================================================
+       9. SPAWNING, PARTICLES & BOSS LOGIC
+       ========================================================================= */
+    function addShake(mag, dur) {
+      shakeMag = Math.max(shakeMag, mag);
+      shakeTime = Math.max(shakeTime, dur);
+    }
+
+    function spawnParticles(x, y, color, count = 14, speedMul = 1) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (90 + Math.random() * 260) * speedMul;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 2 + Math.random() * 3.8,
+          color,
+          life: 0.35 + Math.random() * 0.35,
+          maxLife: 0.7
+        });
+      }
+    }
+
+    function spawnFloater(x, y, text, color = "#ffffff", size = 20) {
+      floaters.push({ x, y, text, color, size, vy: -75, life: 0.9, maxLife: 0.9 });
+    }
+
+    function spawnCore(forcedType = null, startX = null, startY = null, forcedVy = null) {
+      const diff = Math.min(1, runElapsed / 90);
+      let type = forcedType;
+
+      if (!type) {
+        const roll = Math.random();
+        const mineRate = currentMode === "endless" ? 0.12 + diff * 0.14 : currentLevelObj.mineRate;
+        const armorRate = currentMode === "endless" ? 0.08 + diff * 0.18 : currentLevelObj.armorRate;
+        // Boost Gold Nova spawn rate if player already hit core target and only needs Gold Novas
+        const waitingForGold = currentMode === "campaign" && currentLevelObj.goldNeed > 0 && goldSliced < currentLevelObj.goldNeed;
+        const goldRate = waitingForGold ? (coresSliced >= currentLevelObj.target ? 0.55 : 0.25) : 0.10;
+        const chronoRate = chronoMeter < 65 ? 0.15 : 0.08;
+
+        if (roll < mineRate) type = CORE_TYPES.MINE;
+        else if (roll < mineRate + armorRate) type = CORE_TYPES.ARMOR;
+        else if (roll < mineRate + armorRate + goldRate) type = CORE_TYPES.GOLD;
+        else if (roll < mineRate + armorRate + goldRate + chronoRate) type = CORE_TYPES.CHRONO;
+        else if (roll < mineRate + armorRate + goldRate + chronoRate + 0.32) type = CORE_TYPES.MAGENTA;
+        else type = CORE_TYPES.CYAN;
+      }
+
+      const margin = Math.max(55, viewW * 0.12);
+      const x = startX !== null ? startX : margin + Math.random() * (viewW - margin * 2);
+      const y = startY !== null ? startY : viewH + 40;
+
+      // Calculate upward launch velocity so core peaks cleanly inside top 20%-42% of viewport
+      const speedMul = currentMode === "endless" ? (1 + diff * 0.3) : currentLevelObj.speedMul;
+      const gravity = 820 * speedMul;
+      const targetPeakY = viewH * (0.17 + Math.random() * 0.25);
+      const riseDist = Math.max(220, y - targetPeakY);
+      const vy = forcedVy !== null ? forcedVy : -Math.sqrt(2 * gravity * riseDist);
+
+      // Steer gently toward center horizontally so cores never fly off-screen
+      const centerBias = (viewW * 0.5 - x) * (0.35 + Math.random() * 0.4);
+      const vx = centerBias + (Math.random() - 0.5) * 140;
+
+      cores.push({
+        type,
+        x, y, vx, vy,
+        gravity,
+        r: type.r,
+        hp: type.hp,
+        maxHp: type.hp,
+        angle: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 4.5,
+        hitCooldown: 0,
+        enteredScreen: false
+      });
+    }
+
+    function spawnBoss(lvl) {
+      boss = {
+        name: lvl.name,
+        x: viewW * 0.5,
+        y: viewH * 0.34,
+        baseY: viewH * 0.34,
+        r: Math.min(68, Math.max(46, Math.min(viewW, viewH) * 0.085)),
+        hp: lvl.bossHp,
+        maxHp: lvl.bossHp,
+        phase: 1,
+        angle: 0,
+        moveClock: 0,
+        hitCooldown: 0,
+        hitFlash: 0
+      };
+    }
+
+    function spawnWave() {
+      if (boss) {
+        // Boss periodically launches minions/mines
+        const count = boss.phase >= 2 ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          const isMine = Math.random() < (0.35 + boss.phase * 0.1);
+          const type = isMine ? CORE_TYPES.MINE : (Math.random() < 0.45 ? CORE_TYPES.CHRONO : CORE_TYPES.CYAN);
+          spawnCore(type, boss.x + (Math.random() - 0.5) * 90, boss.y + 30, -180 - Math.random() * 140);
+        }
+        return;
+      }
+
+      // If player finished core count on a Combo level, spawn a clean combo cluster so they can finish!
+      const waitingForCombo = currentMode === "campaign" &&
+        currentLevelObj.comboNeed > 0 &&
+        coresSliced >= currentLevelObj.target &&
+        maxComboRun < currentLevelObj.comboNeed;
+
+      const count = waitingForCombo
+        ? Math.min(6, currentLevelObj.comboNeed + 1)
+        : currentMode === "endless"
+          ? 1 + Math.floor(Math.random() * 3)
+          : (currentLevelObj.id >= 10 ? 2 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 2));
+
+      let mines = 0;
+      for (let i = 0; i < count; i++) {
+        let forced = waitingForCombo ? CORE_TYPES.CYAN : null;
+        if (!forced && mines >= Math.max(1, count - 1)) forced = CORE_TYPES.CYAN;
+        spawnCore(forced);
+        if (cores[cores.length - 1].type.id === "mine") mines++;
+      }
+    }
+
+    /* =========================================================================
+       10. SLICE GEOMETRY & DAMAGE / VICTORY CHECKS
+       ========================================================================= */
+    function distPointToSegment(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+      let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function takeDamage(reason) {
+      if (invulnTimer > 0 || gameState !== STATE.PLAYING || bossDefeating) return;
+
+      if (shields > 0) {
+        shields--;
+        invulnTimer = 1.0;
+        SoundEngine.playShieldBreak();
+        addShake(12, 0.28);
+        flashColor = "#38bdf8";
+        flashAlpha = 0.4;
+        spawnFloater(viewW * 0.5, viewH * 0.45, "AEGIS SHIELD BLOCKED!", "#7dd3fc", 24);
+        updateHUD();
+        return;
+      }
+
+      lives--;
+      invulnTimer = 0.85;
+      SoundEngine.playExplosion();
+      addShake(18, 0.35);
+      flashColor = "#ef4444";
+      flashAlpha = 0.5;
+      updateHUD();
+
+      if (lives <= 0) {
+        triggerDefeat(reason);
+      }
+    }
+
+    function checkCampaignCompletion() {
+      if (currentMode !== "campaign" || currentLevelObj.boss || gameState !== STATE.PLAYING) return;
+      const coresOk = coresSliced >= currentLevelObj.target;
+      const goldOk = goldSliced >= currentLevelObj.goldNeed;
+      const comboOk = maxComboRun >= currentLevelObj.comboNeed;
+      if (coresOk && goldOk && comboOk) {
+        CrazySDKBridge.happytime();
+        triggerVictory();
+      }
+    }
+
+    function performSliceSegment(x1, y1, x2, y2) {
+      if (gameState !== STATE.PLAYING || isAdActive) return;
+      const segLen = Math.hypot(x2 - x1, y2 - y1);
+      if (segLen < 3) return;
+
+      const sliceAngle = Math.atan2(y2 - y1, x2 - x1);
+      const bladeBonus = getBladeHitBonus();
+      const coinMul = getCoinMultiplier();
+
+      // 1. Check Cores
+      for (let i = cores.length - 1; i >= 0; i--) {
+        const c = cores[i];
+        if (c.hitCooldown > 0) continue;
+        const d = distPointToSegment(c.x, c.y, x1, y1, x2, y2);
+        const hitRadius = c.type.id === "mine" ? c.r * 0.88 : c.r + 8 + bladeBonus;
+
+        if (d <= hitRadius) {
+          if (c.type.id === "mine") {
+            cores.splice(i, 1);
+            spawnParticles(c.x, c.y, "#ef4444", 32, 1.5);
+            rings.push({ x: c.x, y: c.y, r: c.r, maxR: 170, color: "#ef4444", life: 0.4, maxLife: 0.4 });
+            spawnFloater(c.x, c.y, "VOID MINE!", "#fca5a5", 22);
+            takeDamage("Void Mine Detonated");
+            return;
+          }
+
+          // Armored core multi-hit check
+          c.hp--;
+          if (c.hp > 0) {
+            c.hitCooldown = 0.22;
+            c.vy = Math.min(c.vy, -240);
+            SoundEngine.playArmorClink();
+            spawnParticles(c.x, c.y, "#c4b5fd", 14, 1.1);
+            spawnFloater(c.x, c.y - 20, "ARMOR CRACKED!", "#ddd6fe", 16);
+            addShake(5, 0.12);
+            continue;
+          }
+
+          // Core Destroyed!
+          cores.splice(i, 1);
+          coresSliced++;
+          addBountyProgress("slice_total", 1);
+          if (chronoActive) addBountyProgress("chrono_slice", 1);
+          if (c.type.id === "armor") addBountyProgress("armor_break", 1);
+
+          // Combo tracking
+          swipeComboCount++;
+          swipeComboWindow = 0.26 + (saveData.upgrades.blade || 0) * 0.03;
+          if (swipeComboCount > maxComboRun) maxComboRun = swipeComboCount;
+
+          if (swipeComboCount >= 3) {
+            hudComboBadgeEl.textContent = `${swipeComboCount}x COMBO!`;
+            hudComboBadgeEl.style.display = "inline-block";
+            comboBadgeTimer = 1.3;
+            if (swipeComboCount === 3) addBountyProgress("combo_3", 1);
+          }
+
+          const comboMul = Math.min(5, 1 + Math.floor((swipeComboCount - 1) / 2));
+          const pts = c.type.points * comboMul;
+          endlessScore += pts;
+
+          const earnedCoins = Math.max(1, Math.round(c.type.coins * coinMul));
+          runCoins += earnedCoins;
+
+          if (c.type.id === "gold") {
+            goldSliced++;
+            addBountyProgress("gold_slice", 1);
+            SoundEngine.playGold();
+            spawnFloater(c.x, c.y - 10, `+${earnedCoins} GOLD!`, "#fbbf24", 24);
+          } else if (c.type.id === "chrono") {
+            chronoMeter = Math.min(100, chronoMeter + 32);
+            SoundEngine.playChronoPickup();
+            spawnFloater(c.x, c.y - 10, "+CHRONO!", "#5eead4", 20);
+          } else {
+            SoundEngine.playSlice(swipeComboCount);
+            spawnFloater(
+              c.x,
+              c.y - 8,
+              swipeComboCount >= 2 ? `${swipeComboCount}x +${pts}` : `+${pts}`,
+              c.type.color,
+              swipeComboCount >= 3 ? 22 : 17
+            );
+          }
+
+          // Spawn sliced halves flying apart perpendicular to the blade
+          const nx = -Math.sin(sliceAngle);
+          const ny = Math.cos(sliceAngle);
+          for (const side of [-1, 1]) {
+            halves.push({
+              x: c.x + nx * side * 8,
+              y: c.y + ny * side * 8,
+              vx: c.vx * 0.5 + nx * side * (140 + Math.random() * 80),
+              vy: c.vy * 0.4 + ny * side * (120 + Math.random() * 70) - 60,
+              r: c.r,
+              color: c.type.color,
+              glow: c.type.glow,
+              angle: sliceAngle,
+              side,
+              rotSpeed: side * (3 + Math.random() * 3),
+              life: 0.55,
+              maxLife: 0.55
+            });
+          }
+
+          spawnParticles(c.x, c.y, c.type.color, 18, 1.15);
+          rings.push({ x: c.x, y: c.y, r: c.r * 0.7, maxR: c.r * 3.1, color: c.type.color, life: 0.28, maxLife: 0.28 });
+          hitStopTimer = 0.018;
+          addShake(swipeComboCount >= 3 ? 9 : 4, 0.14);
+
+          updateHUD();
+          checkCampaignCompletion();
+        }
+      }
+
+      // 2. Check Boss Hit
+      if (boss && boss.hitCooldown <= 0 && !bossDefeating) {
+        const dBoss = distPointToSegment(boss.x, boss.y, x1, y1, x2, y2);
+        if (dBoss <= boss.r + 12 + bladeBonus) {
+          boss.hp--;
+          boss.hitCooldown = 0.24;
+          boss.hitFlash = 0.18;
+          runCoins += Math.max(2, Math.round(3 * coinMul));
+          SoundEngine.playBossHit();
+          hitStopTimer = 0.025;
+          addShake(11, 0.2);
+          spawnParticles(boss.x, boss.y, "#fbbf24", 22, 1.35);
+          rings.push({ x: boss.x, y: boss.y, r: boss.r, maxR: boss.r * 2.4, color: "#f97316", life: 0.3, maxLife: 0.3 });
+          spawnFloater(boss.x + (Math.random() - 0.5) * 40, boss.y - boss.r, "-1 HP!", "#fde047", 24);
+
+          // Phase escalation
+          const hpRatio = boss.hp / boss.maxHp;
+          if (hpRatio <= 0.35 && boss.phase < 3) {
+            boss.phase = 3;
+            spawnFloater(boss.x, boss.y - 30, "PHASE 3: OVERDRIVE!", "#f87171", 26);
+          } else if (hpRatio <= 0.65 && boss.phase < 2) {
+            boss.phase = 2;
+            spawnFloater(boss.x, boss.y - 30, "PHASE 2 ENGAGED!", "#fb923c", 24);
+          }
+
+          updateHUD();
+
+          if (boss.hp <= 0) {
+            bossDefeating = true;
+            SoundEngine.playExplosion();
+            hitStopTimer = 0.045;
+            addShake(22, 0.55);
+            flashColor = "#fbbf24";
+            flashAlpha = 0.65;
+            spawnParticles(boss.x, boss.y, "#fbbf24", 55, 1.8);
+            spawnParticles(boss.x, boss.y, "#ef4444", 40, 1.5);
+            rings.push({ x: boss.x, y: boss.y, r: boss.r, maxR: 320, color: "#fbbf24", life: 0.6, maxLife: 0.6 });
+            boss = null;
+            CrazySDKBridge.happytime();
+            setTimeout(() => {
+              if (gameState === STATE.PLAYING && bossDefeating) {
+                bossDefeating = false;
+                triggerVictory();
+              }
+            }, 550);
+          }
+        }
+      }
+    }
+
+    /* =========================================================================
+       11. LEVEL FLOW: START, PAUSE, VICTORY, DEFEAT, REVIVE & HUB
+       ========================================================================= */
+    function resetRunEntities() {
+      cores = [];
+      halves = [];
+      particles = [];
+      rings = [];
+      floaters = [];
+      trail = [];
+      boss = null;
+
+      maxLives = 3;
+      lives = 3;
+      shields = saveData.upgrades.shield || 0;
+      coresSliced = 0;
+      goldSliced = 0;
+      endlessScore = 0;
+      runCoins = 0;
+      runElapsed = 0;
+      spawnTimer = 0.45;
+      swipeComboCount = 0;
+      swipeComboWindow = 0;
+      maxComboRun = 0;
+      comboBadgeTimer = 0;
+      hudComboBadgeEl.style.display = "none";
+
+      hitStopTimer = 0;
+      shakeMag = 0;
+      shakeTime = 0;
+      flashAlpha = 0;
+      invulnTimer = 0;
+      revivedThisAttempt = false;
+      bossDefeating = false;
+      isSlicing = false;
+      activePointerId = null;
+      chronoMeter = 100;
+      chronoKey = chronoMouse = chronoBtnDown = chronoActive = false;
+      timeScale = 1.0;
+    }
+
+    function startCampaignLevel(levelId) {
+      currentMode = "campaign";
+      currentLevelObj = CAMPAIGN_LEVELS.find((l) => l.id === levelId) || CAMPAIGN_LEVELS[0];
+      resetRunEntities();
+      timeLeft = currentLevelObj.timeLimit;
+
+      if (currentLevelObj.boss) {
+        spawnBoss(currentLevelObj);
+      }
+
+      hubOverlay.classList.add("hidden");
+      shopOverlay.classList.add("hidden");
+      pauseOverlay.classList.add("hidden");
+      victoryOverlay.classList.add("hidden");
+      defeatOverlay.classList.add("hidden");
+      hudEl.style.display = "flex";
+
+      gameState = STATE.PLAYING;
+      lastFrameTime = performance.now();
+      CrazySDKBridge.resetTransitionFlag();
+      CrazySDKBridge.gameplayStart();
+      updateHUD();
+      spawnFloater(viewW * 0.5, viewH * 0.42, `LEVEL ${currentLevelObj.id}: ${currentLevelObj.name.toUpperCase()}`, "#7dd3fc", 26);
+    }
+
+    function startEndless() {
+      currentMode = "endless";
+      currentLevelObj = CAMPAIGN_LEVELS[0];
+      resetRunEntities();
+      timeLeft = 0;
+
+      hubOverlay.classList.add("hidden");
+      shopOverlay.classList.add("hidden");
+      pauseOverlay.classList.add("hidden");
+      victoryOverlay.classList.add("hidden");
+      defeatOverlay.classList.add("hidden");
+      hudEl.style.display = "flex";
+
+      gameState = STATE.PLAYING;
+      lastFrameTime = performance.now();
+      CrazySDKBridge.resetTransitionFlag();
+      CrazySDKBridge.gameplayStart();
+      updateHUD();
+      spawnFloater(viewW * 0.5, viewH * 0.42, "ENDLESS OVERDRIVE!", "#e879f9", 28);
+    }
+
+    function pauseGame() {
+      if (gameState !== STATE.PLAYING) return;
+      gameState = STATE.PAUSED;
+      isSlicing = false;
+      activePointerId = null;
+      chronoKey = chronoMouse = chronoBtnDown = chronoActive = false;
+      document.getElementById("pauseLevelLabel").textContent =
+        currentMode === "endless" ? "Endless Overdrive" : `Level ${currentLevelObj.id}: ${currentLevelObj.name}`;
+      pauseOverlay.classList.remove("hidden");
+      CrazySDKBridge.gameplayStop();
+    }
+
+    function resumeGame() {
+      if (gameState !== STATE.PAUSED) return;
+      pauseOverlay.classList.add("hidden");
+      gameState = STATE.PLAYING;
+      lastFrameTime = performance.now();
+      CrazySDKBridge.gameplayStart();
+    }
+
+    function openHub() {
+      gameState = STATE.HUB;
+      isSlicing = false;
+      activePointerId = null;
+      bossDefeating = false;
+      chronoKey = chronoMouse = chronoBtnDown = chronoActive = false;
+      hudEl.style.display = "none";
+      pauseOverlay.classList.add("hidden");
+      victoryOverlay.classList.add("hidden");
+      defeatOverlay.classList.add("hidden");
+      shopOverlay.classList.add("hidden");
+      hubOverlay.classList.remove("hidden");
+      CrazySDKBridge.gameplayStop();
+      renderHub();
+    }
+
+    function triggerVictory() {
+      gameState = STATE.VICTORY;
+      isSlicing = false;
+      activePointerId = null;
+      bossDefeating = false;
+      chronoKey = chronoMouse = chronoBtnDown = chronoActive = false;
+      CrazySDKBridge.gameplayStop();
+      SoundEngine.playVictoryFanfare();
+
+      // Star calculation: 3 stars = full lives, 2 stars = 2 lives, 1 star = 1 life
+      const stars = lives >= 3 ? 3 : (lives === 2 ? 2 : 1);
+      const prevStars = saveData.stars[currentLevelObj.id] || 0;
+      if (stars > prevStars) saveData.stars[currentLevelObj.id] = stars;
+
+      if (currentLevelObj.id >= saveData.unlockedLevel && currentLevelObj.id < CAMPAIGN_LEVELS.length) {
+        saveData.unlockedLevel = currentLevelObj.id + 1;
+      }
+
+      addBountyProgress("level_clear", 1);
+
+      const coinMul = getCoinMultiplier();
+      const baseReward = Math.round(currentLevelObj.reward * coinMul);
+      const starBonus = Math.round(stars * 18 * coinMul);
+      const comboBonus = Math.round((maxComboRun * 6 + runCoins) * 1);
+      const totalEarned = baseReward + starBonus + comboBonus;
+
+      // Grant 1x immediately so coins are never lost
+      saveData.coins += totalEarned;
+      persistSave();
+      pendingVictoryCoins = totalEarned;
+      claimed2xThisVictory = false;
+
+      // Populate Victory Modal
+      document.getElementById("victoryLevelName").textContent = `Level ${currentLevelObj.id}: ${currentLevelObj.name}`;
+      document.getElementById("vicBaseCoins").textContent = `+${baseReward}`;
+      document.getElementById("vicStarCoins").textContent = `+${starBonus}`;
+      document.getElementById("vicComboCoins").textContent = `+${comboBonus}`;
+      document.getElementById("vicTotalCoins").textContent = `+${totalEarned} COINS`;
+
+      const starSlots = document.querySelectorAll("#victoryStars .star-slot");
+      starSlots.forEach((slot, idx) => {
+        slot.classList.remove("earned");
+        if (idx < stars) {
+          setTimeout(() => slot.classList.add("earned"), 140 + idx * 180);
+        }
+      });
+
+      const claim2xBtn = document.getElementById("claim2xBtn");
+      const nextBtn = document.getElementById("nextLevelBtn");
+
+      if (CRAZY_CONFIG.BASIC_LAUNCH_MODE) {
+        claim2xBtn.classList.add("hidden-el");
+        nextBtn.textContent = currentLevelObj.id < CAMPAIGN_LEVELS.length ? "NEXT LEVEL" : "CAMPAIGN COMPLETE!";
+      } else {
+        claim2xBtn.classList.remove("hidden-el");
+        claim2xBtn.disabled = false;
+        claim2xBtn.textContent = `CLAIM 2x COINS (+${totalEarned} EXTRA • AD)`;
+        nextBtn.textContent = currentLevelObj.id < CAMPAIGN_LEVELS.length ? "NEXT LEVEL (CLAIM 1x)" : "FINISH CAMPAIGN";
+      }
+
+      updateHUD();
+      victoryOverlay.classList.remove("hidden");
+    }
+
+    function triggerDefeat(reason) {
+      gameState = STATE.DEFEAT;
+      isSlicing = false;
+      activePointerId = null;
+      bossDefeating = false;
+      chronoKey = chronoMouse = chronoBtnDown = chronoActive = false;
+      CrazySDKBridge.gameplayStop();
+      SoundEngine.playDefeat();
+
+      // Bank coins collected during the attempt
+      if (runCoins > 0) {
+        saveData.coins += runCoins;
+        runCoins = 0;
+      }
+      if (currentMode === "endless" && endlessScore > saveData.endlessBest) {
+        saveData.endlessBest = endlessScore;
+      }
+      persistSave();
+
+      const progPct = Math.round(getRunProgressRatio() * 100);
+      document.getElementById("defeatTitle").textContent = currentMode === "endless" ? "RUN ENDED" : "MISSION FAILED";
+      document.getElementById("defeatReason").textContent = currentMode === "endless"
+        ? `${reason} • Score: ${endlessScore.toLocaleString()}`
+        : `${reason} • Progress: ${progPct}%`;
+
+      // Sunk-Cost Revive Policy: Only offer revive once per attempt & when progress >= 40%
+      const canRevive = !revivedThisAttempt && progPct >= 40;
+      const reviveAdBtn = document.getElementById("reviveAdBtn");
+      const reviveCoinBtn = document.getElementById("reviveCoinBtn");
+
+      if (canRevive && !CRAZY_CONFIG.BASIC_LAUNCH_MODE) {
+        reviveAdBtn.classList.remove("hidden-el");
+      } else {
+        reviveAdBtn.classList.add("hidden-el");
+      }
+
+      if (canRevive) {
+        reviveCoinBtn.classList.remove("hidden-el");
+        reviveCoinBtn.disabled = saveData.coins < 80;
+        reviveCoinBtn.textContent = saveData.coins >= 80
+          ? "REVIVE FOR 80 COINS"
+          : `REVIVE FOR 80 COINS (HAVE ${saveData.coins})`;
+      } else {
+        reviveCoinBtn.classList.add("hidden-el");
+      }
+
+      defeatOverlay.classList.remove("hidden");
+    }
+
+    function applyRevive() {
+      revivedThisAttempt = true;
+      lives = 2;
+      shields = Math.max(shields, 1);
+      invulnTimer = 2.0;
+      chronoMeter = 100;
+      if (currentMode === "campaign" && currentLevelObj.timeLimit > 0) {
+        timeLeft = Math.max(timeLeft, 0) + 15;
+      }
+      // Clear dangerous mines on screen so revive feels fair and heroic
+      cores = cores.filter((c) => c.type.id !== "mine");
+
+      defeatOverlay.classList.add("hidden");
+      gameState = STATE.PLAYING;
+      lastFrameTime = performance.now();
+      CrazySDKBridge.gameplayStart();
+      SoundEngine.playCoin();
+      spawnFloater(viewW * 0.5, viewH * 0.45, "REVIVED! +1 SHIELD", "#34d399", 28);
+      updateHUD();
+    }
+
+    /* =========================================================================
+       12. BUTTON & INPUT WIRING
+       ========================================================================= */
+    document.getElementById("hudMuteBtn").onclick = toggleMute;
+    document.getElementById("hubMuteBtn").onclick = toggleMute;
+    document.getElementById("hudPauseBtn").onclick = () => { SoundEngine.playClick(); pauseGame(); };
+
+    document.getElementById("quickPlayBtn").onclick = () => {
+      SoundEngine.unlock();
+      SoundEngine.playClick();
+      const nextId = Math.min(saveData.unlockedLevel, CAMPAIGN_LEVELS.length);
+      startCampaignLevel(nextId);
+    };
+
+    document.getElementById("endlessBtn").onclick = () => {
+      SoundEngine.unlock();
+      SoundEngine.playClick();
+      startEndless();
+    };
+
+    document.getElementById("openShopBtn").onclick = () => {
+      SoundEngine.unlock();
+      SoundEngine.playClick();
+      renderShop();
+      shopOverlay.classList.remove("hidden");
+    };
+
+    document.getElementById("vicShopBtn").onclick = () => {
+      SoundEngine.playClick();
+      renderShop();
+      shopOverlay.classList.remove("hidden");
+    };
+
+    document.getElementById("closeShopBtn").onclick = () => {
+      SoundEngine.playClick();
+      shopOverlay.classList.add("hidden");
+      if (gameState === STATE.HUB) renderHub();
+    };
+
+    document.getElementById("tabUpgradesBtn").onclick = () => {
+      SoundEngine.playClick();
+      currentShopTab = "upgrades";
+      renderShop();
+    };
+
+    document.getElementById("tabBladesBtn").onclick = () => {
+      SoundEngine.playClick();
+      currentShopTab = "blades";
+      renderShop();
+    };
+
+    document.getElementById("supplyDropBtn").onclick = () => {
+      SoundEngine.playClick();
+      CrazySDKBridge.requestRewardedAd(
+        () => {
+          saveData.coins += 150;
+          saveData.lastSupplyDrop = Date.now();
+          persistSave();
+          SoundEngine.playCoin();
+          showToast("Supply Drop Opened! +150 Coins");
+          renderShop();
+          renderHub();
+        },
+        () => {
+          showToast("Ad unavailable right now. Try again shortly.");
+        }
+      );
+    };
+
+    // Pause Buttons
+    document.getElementById("resumeBtn").onclick = () => { SoundEngine.playClick(); resumeGame(); };
+    document.getElementById("pauseRestartBtn").onclick = () => {
+      SoundEngine.playClick();
+      if (currentMode === "endless") startEndless();
+      else startCampaignLevel(currentLevelObj.id);
+    };
+    document.getElementById("pauseHubBtn").onclick = () => { SoundEngine.playClick(); openHub(); };
+
+    // Victory Buttons
+    document.getElementById("claim2xBtn").onclick = () => {
+      if (claimed2xThisVictory) return;
+      SoundEngine.playClick();
+      const btn = document.getElementById("claim2xBtn");
+      btn.disabled = true;
+
+      CrazySDKBridge.requestRewardedAd(
+        () => {
+          claimed2xThisVictory = true;
+          saveData.coins += pendingVictoryCoins;
+          persistSave();
+          SoundEngine.playCoin();
+          btn.textContent = `2x CLAIMED! (+${pendingVictoryCoins * 2} TOTAL)`;
+          document.getElementById("vicTotalCoins").textContent = `+${pendingVictoryCoins * 2} COINS (2x!)`;
+          document.getElementById("nextLevelBtn").textContent =
+            currentLevelObj.id < CAMPAIGN_LEVELS.length ? "NEXT LEVEL" : "FINISH CAMPAIGN";
+          updateHUD();
+          showToast(`2x Bonus Claimed! +${pendingVictoryCoins} Extra Coins`);
+        },
+        () => {
+          btn.disabled = false;
+          showToast("Ad did not complete. 1x Coins kept!");
+        }
+      );
+    };
+
+    document.getElementById("nextLevelBtn").onclick = () => {
+      SoundEngine.playClick();
+      const goNext = () => {
+        if (currentLevelObj.id < CAMPAIGN_LEVELS.length) startCampaignLevel(currentLevelObj.id + 1);
+        else openHub();
+      };
+      CrazySDKBridge.requestMidgameAd(goNext);
+    };
+
+    document.getElementById("vicHubBtn").onclick = () => {
+      SoundEngine.playClick();
+      openHub();
+    };
+
+    // Defeat / Revive Buttons
+    document.getElementById("reviveAdBtn").onclick = () => {
+      SoundEngine.playClick();
+      CrazySDKBridge.requestRewardedAd(
+        () => { applyRevive(); },
+        () => { showToast("Ad unavailable. You can still Revive with Coins or Retry."); }
+      );
+    };
+
+    document.getElementById("reviveCoinBtn").onclick = () => {
+      if (saveData.coins < 80) {
+        showToast("Not enough Coins to revive!");
+        return;
+      }
+      saveData.coins -= 80;
+      persistSave();
+      applyRevive();
+    };
+
+    document.getElementById("retryLevelBtn").onclick = () => {
+      SoundEngine.playClick();
+      const retry = () => {
+        if (currentMode === "endless") startEndless();
+        else startCampaignLevel(currentLevelObj.id);
+      };
+      CrazySDKBridge.requestMidgameAd(retry);
+    };
+
+    document.getElementById("defeatHubBtn").onclick = () => {
+      SoundEngine.playClick();
+      openHub();
+    };
+
+    // Canvas Pointer Slicing (Mouse + Touch)
+    canvas.addEventListener("pointerdown", (e) => {
+      SoundEngine.unlock();
+      if (e.button === 2) {
+        chronoMouse = true;
+        return;
+      }
+      if (gameState !== STATE.PLAYING || isAdActive) return;
+      isSlicing = true;
+      activePointerId = e.pointerId;
+      lastPtrX = e.clientX;
+      lastPtrY = e.clientY;
+      trail.push({ x: e.clientX, y: e.clientY, life: 0.16 });
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!isSlicing || e.pointerId !== activePointerId || gameState !== STATE.PLAYING || isAdActive) return;
+      const nx = e.clientX;
+      const ny = e.clientY;
+      performSliceSegment(lastPtrX, lastPtrY, nx, ny);
+      trail.push({ x: nx, y: ny, life: 0.16 });
+      if (trail.length > 26) trail.shift();
+      lastPtrX = nx;
+      lastPtrY = ny;
+    });
+
+    function endSlice(e) {
+      if (e.button === 2) {
+        chronoMouse = false;
+        return;
+      }
+      if (e.pointerId === activePointerId) {
+        isSlicing = false;
+        activePointerId = null;
+      }
+    }
+
+    canvas.addEventListener("pointerup", endSlice);
+    canvas.addEventListener("pointercancel", endSlice);
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    // On-screen Chrono Slow-Mo Button (Supports simultaneous touch while slicing)
+    chronoBtn.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      SoundEngine.unlock();
+      chronoBtnDown = true;
+    });
+    const releaseChronoBtn = (e) => {
+      e.stopPropagation();
+      chronoBtnDown = false;
+    };
+    chronoBtn.addEventListener("pointerup", releaseChronoBtn);
+    chronoBtn.addEventListener("pointerleave", releaseChronoBtn);
+    chronoBtn.addEventListener("pointercancel", releaseChronoBtn);
+
+    // Keyboard Controls (Space/Shift for Bullet Time, Esc/P for Pause)
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
+        if (gameState === STATE.PLAYING) {
+          e.preventDefault();
+          chronoKey = true;
+        }
+      } else if (e.code === "Escape" || e.code === "KeyP") {
+        if (gameState === STATE.PLAYING) pauseGame();
+        else if (gameState === STATE.PAUSED) resumeGame();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
+        chronoKey = false;
+      }
+    });
+
+    // Auto-pause & mute on tab switch / blur (Required for CrazyGames QA)
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        SoundEngine.setTabMute(true);
+        if (gameState === STATE.PLAYING) pauseGame();
+      } else {
+        SoundEngine.setTabMute(false);
+        lastFrameTime = performance.now();
+      }
+    });
+
+    window.addEventListener("blur", () => {
+      chronoKey = chronoMouse = chronoBtnDown = false;
+      isSlicing = false;
+      activePointerId = null;
+      if (gameState === STATE.PLAYING && !isAdActive) pauseGame();
+    });
+
+    /* =========================================================================
+       13. MAIN UPDATE LOOP
+       ========================================================================= */
+    function update(realDt) {
+      globalClock += realDt;
+
+      // Ambient background dust always animates gently
+      for (const d of ambientDust) {
+        d.y += d.vy * realDt * (chronoActive ? 0.35 : 1);
+        if (d.y < -10) {
+          d.y = viewH + 10;
+          d.x = Math.random() * viewW;
+        }
+      }
+
+      if (gameState !== STATE.PLAYING || isAdActive) return;
+
+      // Brief impact freeze-frame
+      if (hitStopTimer > 0) {
+        hitStopTimer -= realDt;
+        return;
+      }
+
+      // Chrono Slow-Mo logic
+      const wantsChrono = (chronoKey || chronoMouse || chronoBtnDown) && chronoMeter > 2;
+      if (wantsChrono && !chronoActive) {
+        SoundEngine.playChronoStart();
+      }
+      chronoActive = wantsChrono;
+
+      const chronoLvl = saveData.upgrades.chrono || 0;
+      const drainRate = 34 - chronoLvl * 4;     // 34%/s down to 14%/s
+      const rechargeRate = 11 + chronoLvl * 2.5; // 11%/s up to 23.5%/s
+
+      if (chronoActive) {
+        chronoMeter = Math.max(0, chronoMeter - drainRate * realDt);
+        if (chronoMeter <= 0) chronoActive = false;
+      } else {
+        chronoMeter = Math.min(100, chronoMeter + rechargeRate * realDt);
+      }
+
+      const targetScale = chronoActive ? 0.28 : 1.0;
+      timeScale += (targetScale - timeScale) * Math.min(1, realDt * 14);
+      const dt = realDt * timeScale;
+
+      // Update Chrono HUD
+      hudChronoPctEl.textContent = `${Math.round(chronoMeter)}%`;
+      hudChronoFillEl.style.width = `${chronoMeter}%`;
+      chronoBtn.classList.toggle("active", chronoActive);
+      chronoBtn.classList.toggle("empty", chronoMeter <= 2);
+
+      // Cooldowns & timers
+      runElapsed += dt;
+      if (invulnTimer > 0) invulnTimer -= realDt;
+      if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - realDt);
+      if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - realDt * 1.9);
+
+      if (swipeComboWindow > 0) {
+        swipeComboWindow -= realDt;
+        if (swipeComboWindow <= 0) swipeComboCount = 0;
+      }
+      if (comboBadgeTimer > 0) {
+        comboBadgeTimer -= realDt;
+        if (comboBadgeTimer <= 0) hudComboBadgeEl.style.display = "none";
+      }
+
+      // Level Timer (Timed levels & Bosses)
+      if (currentMode === "campaign" && currentLevelObj.timeLimit > 0 && !bossDefeating) {
+        timeLeft -= realDt;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          updateHUD();
+          triggerDefeat("Time Expired");
+          return;
+        }
+        hudTimerTextEl.textContent = `${Math.ceil(timeLeft)}s`;
+      }
+
+      // Wave Spawner
+      spawnTimer -= dt;
+      if (spawnTimer <= 0 && !bossDefeating) {
+        spawnWave();
+        const baseMs = currentMode === "endless"
+          ? Math.max(580, 1180 - runElapsed * 6.5)
+          : currentLevelObj.spawnMs;
+        spawnTimer = (baseMs / 1000) * (0.85 + Math.random() * 0.3);
+      }
+
+      // Update Boss movement
+      if (boss) {
+        boss.moveClock += dt * (0.9 + boss.phase * 0.38);
+        boss.angle += dt * (1.2 + boss.phase * 0.7);
+        if (boss.hitCooldown > 0) boss.hitCooldown -= realDt;
+        if (boss.hitFlash > 0) boss.hitFlash -= realDt;
+
+        const ampX = Math.min(viewW * 0.32, 260);
+        const ampY = Math.min(viewH * 0.11, 80);
+        boss.x = viewW * 0.5 + Math.sin(boss.moveClock) * ampX;
+        boss.y = boss.baseY + Math.sin(boss.moveClock * 2) * ampY;
+      }
+
+      // Update Cores
+      for (let i = cores.length - 1; i >= 0; i--) {
+        const c = cores[i];
+        if (c.hitCooldown > 0) c.hitCooldown -= realDt;
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.vy += c.gravity * dt;
+        c.angle += c.rotSpeed * dt;
+
+        if (c.y < viewH - 20) c.enteredScreen = true;
+
+        // Bounce gently off side walls
+        if (c.x < c.r + 12) { c.x = c.r + 12; c.vx = Math.abs(c.vx) * 0.85; }
+        if (c.x > viewW - c.r - 12) { c.x = viewW - c.r - 12; c.vx = -Math.abs(c.vx) * 0.85; }
+
+        // Fell off bottom of screen
+        if (c.y > viewH + 75 && c.vy > 0) {
+          cores.splice(i, 1);
+          // Missing a standard Cyan/Magenta/Armor core in non-boss modes costs a life!
+          if (c.enteredScreen && !boss && !bossDefeating && (c.type.id === "cyan" || c.type.id === "magenta" || c.type.id === "armor")) {
+            spawnFloater(Math.max(80, Math.min(viewW - 80, c.x)), viewH - 70, "CORE MISSED!", "#f87171", 18);
+            takeDamage("Energy Core Escaped");
+          }
+        }
+      }
+
+      // Update Sliced Halves
+      for (let i = halves.length - 1; i >= 0; i--) {
+        const h = halves[i];
+        h.x += h.vx * dt;
+        h.y += h.vy * dt;
+        h.vy += 680 * dt;
+        h.angle += h.rotSpeed * dt;
+        h.life -= realDt;
+        if (h.life <= 0) halves.splice(i, 1);
+      }
+
+      // Update Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.life -= realDt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      // Update Shockwave Rings
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const rg = rings[i];
+        rg.life -= realDt;
+        if (rg.life <= 0) rings.splice(i, 1);
+      }
+
+      // Update Floating Texts
+      for (let i = floaters.length - 1; i >= 0; i--) {
+        const f = floaters[i];
+        f.y += f.vy * realDt;
+        f.life -= realDt;
+        if (f.life <= 0) floaters.splice(i, 1);
+      }
+
+      // Fade Katana Trail
+      for (let i = trail.length - 1; i >= 0; i--) {
+        trail[i].life -= realDt;
+        if (trail[i].life <= 0) trail.splice(i, 1);
+      }
+    }
+
+    /* =========================================================================
+       14. HIGH-IMPACT CYBERPUNK RENDERER
+       ========================================================================= */
+    function drawPolygon(x, y, r, sides, angle) {
+      ctx.beginPath();
+      for (let i = 0; i < sides; i++) {
+        const a = angle + (i * Math.PI * 2) / sides;
+        const px = x + Math.cos(a) * r;
+        const py = y + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    function drawStar(x, y, outerR, innerR, points, angle) {
+      ctx.beginPath();
+      for (let i = 0; i < points * 2; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = angle + (i * Math.PI) / points;
+        const px = x + Math.cos(a) * r;
+        const py = y + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    function drawCore(c) {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+
+      // Outer neon aura
+      const aura = ctx.createRadialGradient(0, 0, c.r * 0.2, 0, 0, c.r * 1.75);
+      aura.addColorStop(0, c.type.color);
+      aura.addColorStop(0.55, c.type.glow + "55");
+      aura.addColorStop(1, "transparent");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, c.r * 1.75, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowColor = c.type.color;
+      ctx.shadowBlur = 16;
+
+      if (c.type.shape === "mine") {
+        // Spiked Void Mine
+        const pulse = 1 + Math.sin(globalClock * 12) * 0.08;
+        drawStar(0, 0, c.r * 1.25 * pulse, c.r * 0.72, 8, c.angle);
+        ctx.fillStyle = "#450a0a";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#ef4444";
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, c.r * 0.36, 0, Math.PI * 2);
+        ctx.fillStyle = "#fca5a5";
+        ctx.fill();
+      } else if (c.type.shape === "star") {
+        drawStar(0, 0, c.r * 1.18, c.r * 0.55, 5, c.angle);
+        ctx.fillStyle = "#fbbf24";
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#fef9c3";
+        ctx.stroke();
+      } else if (c.type.shape === "crystal") {
+        ctx.rotate(c.angle);
+        ctx.beginPath();
+        ctx.moveTo(0, -c.r * 1.2);
+        ctx.lineTo(c.r * 0.75, 0);
+        ctx.lineTo(0, c.r * 1.2);
+        ctx.lineTo(-c.r * 0.75, 0);
+        ctx.closePath();
+        ctx.fillStyle = "#0d9488";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#5eead4";
+        ctx.stroke();
+      } else if (c.type.shape === "octagon") {
+        drawPolygon(0, 0, c.r, 8, c.angle);
+        ctx.fillStyle = c.hp > 1 ? "#3b0764" : "#581c87";
+        ctx.fill();
+        ctx.lineWidth = c.hp > 1 ? 4.5 : 2.5;
+        ctx.strokeStyle = c.hp > 1 ? "#e2e8f0" : "#c084fc";
+        ctx.stroke();
+
+        // Outer armor ring when full HP
+        if (c.hp > 1) {
+          ctx.beginPath();
+          ctx.arc(0, 0, c.r + 6, 0, Math.PI * 2);
+          ctx.setLineDash([10, 6]);
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "#a78bfa";
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      } else if (c.type.shape === "hex") {
+        drawPolygon(0, 0, c.r, 6, c.angle);
+        ctx.fillStyle = "#4a044e";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#e879f9";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, c.r * 0.35, 0, Math.PI * 2);
+        ctx.fillStyle = "#fae8ff";
+        ctx.fill();
+      } else {
+        // Cyan Diamond Core
+        drawPolygon(0, 0, c.r, 4, c.angle);
+        ctx.fillStyle = "#082f49";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#38bdf8";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, c.r * 0.35, 0, Math.PI * 2);
+        ctx.fillStyle = "#e0f2fe";
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawBoss() {
+      if (!boss) return;
+      ctx.save();
+      ctx.translate(boss.x, boss.y);
+
+      const isFlashing = boss.hitFlash > 0;
+      const mainColor = isFlashing ? "#ffffff" : (boss.phase === 3 ? "#ef4444" : (boss.phase === 2 ? "#f97316" : "#fbbf24"));
+
+      // Massive Boss Glow
+      const grad = ctx.createRadialGradient(0, 0, boss.r * 0.3, 0, 0, boss.r * 2.1);
+      grad.addColorStop(0, mainColor + "88");
+      grad.addColorStop(0.55, "#ef444433");
+      grad.addColorStop(1, "transparent");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, boss.r * 2.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating Outer Cyber Rings
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = mainColor;
+      ctx.shadowColor = mainColor;
+      ctx.shadowBlur = 22;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, boss.r + 16, boss.angle, boss.angle + Math.PI * 1.35);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, boss.r + 26, -boss.angle * 1.4, -boss.angle * 1.4 + Math.PI * 0.9);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.stroke();
+
+      // Core Body
+      drawPolygon(0, 0, boss.r, 8, boss.angle * 0.6);
+      ctx.fillStyle = isFlashing ? "#fef08a" : "#1f0812";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = mainColor;
+      ctx.stroke();
+
+      // Inner Reactor Eye
+      drawStar(0, 0, boss.r * 0.56, boss.r * 0.28, 6, -boss.angle);
+      ctx.fillStyle = isFlashing ? "#ffffff" : mainColor;
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawTrail() {
+      if (trail.length < 2) return;
+      const blade = getEquippedBlade();
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      for (let i = 1; i < trail.length; i++) {
+        const p0 = trail[i - 1];
+        const p1 = trail[i];
+        const t = Math.max(0, p1.life / 0.16);
+        const width = (4 + (saveData.upgrades.blade || 0) * 1.4) * t;
+        const strokeColor = blade.rainbow
+          ? `hsl(${(globalClock * 320 + i * 18) % 360}, 95%, 62%)`
+          : blade.color;
+
+        // Outer neon blade aura
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.strokeStyle = strokeColor;
+        ctx.shadowColor = blade.rainbow ? strokeColor : blade.glow;
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = width * 2.2;
+        ctx.globalAlpha = t * 0.65;
+        ctx.stroke();
+
+        // Hot white katana edge core
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.strokeStyle = blade.core;
+        ctx.shadowBlur = 6;
+        ctx.lineWidth = Math.max(1.5, width * 0.85);
+        ctx.globalAlpha = t;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function render() {
+      // 1. Deep Cyberpunk Background Gradient
+      const bg = ctx.createRadialGradient(viewW * 0.5, viewH * 0.4, 30, viewW * 0.5, viewH * 0.5, Math.max(viewW, viewH) * 0.85);
+      if (chronoActive) {
+        bg.addColorStop(0, "#0b2447");
+        bg.addColorStop(1, "#020617");
+      } else {
+        bg.addColorStop(0, "#0c1330");
+        bg.addColorStop(1, "#040611");
+      }
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      ctx.save();
+
+      // Screen Shake Offset
+      if (shakeTime > 0) {
+        const s = shakeMag * (shakeTime / 0.35);
+        ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
+      }
+
+      // 2. Subtle Neon Cyber Grid
+      ctx.strokeStyle = chronoActive ? "rgba(56, 189, 248, 0.14)" : "rgba(56, 189, 248, 0.06)";
+      ctx.lineWidth = 1;
+      const gridStep = 64;
+      const scrollY = (globalClock * (chronoActive ? 12 : 28)) % gridStep;
+      ctx.beginPath();
+      for (let x = 0; x <= viewW; x += gridStep) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, viewH);
+      }
+      for (let y = scrollY; y <= viewH; y += gridStep) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(viewW, y);
+      }
+      ctx.stroke();
+
+      // Ambient drifting neon dust
+      for (const d of ambientDust) {
+        ctx.globalAlpha = d.alpha;
+        ctx.fillStyle = d.hue;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Bullet-Time Radial Chrono Aura
+      if (chronoActive) {
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+        ctx.lineWidth = 2;
+        const pulseR = ((globalClock * 180) % (Math.max(viewW, viewH) * 0.6));
+        ctx.beginPath();
+        ctx.arc(viewW * 0.5, viewH * 0.5, pulseR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 3. Shockwave Rings
+      for (const rg of rings) {
+        const prog = 1 - rg.life / rg.maxLife;
+        const r = rg.r + (rg.maxR - rg.r) * prog;
+        ctx.save();
+        ctx.globalAlpha = (1 - prog) * 0.75;
+        ctx.strokeStyle = rg.color;
+        ctx.lineWidth = 4 * (1 - prog) + 1;
+        ctx.beginPath();
+        ctx.arc(rg.x, rg.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. Sliced Halves
+      for (const h of halves) {
+        ctx.save();
+        ctx.translate(h.x, h.y);
+        ctx.rotate(h.angle);
+        ctx.globalAlpha = Math.max(0, h.life / h.maxLife);
+        ctx.fillStyle = h.color;
+        ctx.shadowColor = h.glow;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        if (h.side < 0) ctx.arc(0, 0, h.r, 0, Math.PI);
+        else ctx.arc(0, 0, h.r, Math.PI, Math.PI * 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 5. Boss & Cores
+      drawBoss();
+      for (const c of cores) drawCore(c);
+
+      // 6. Spark Particles
+      for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 7. Katana Trail
+      drawTrail();
+
+      // 8. Floating Combat Text
+      for (const f of floaters) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+        ctx.font = `900 ${f.size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillStyle = f.color;
+        ctx.shadowColor = "rgba(0,0,0,0.85)";
+        ctx.shadowBlur = 8;
+        ctx.fillText(f.text, f.x, f.y);
+        ctx.restore();
+      }
+
+      ctx.restore();
+
+      // Screen Flash Overlay (Damage / Boss Clear)
+      if (flashAlpha > 0.01) {
+        ctx.fillStyle = flashColor;
+        ctx.globalAlpha = flashAlpha;
+        ctx.fillRect(0, 0, viewW, viewH);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    function gameLoop(now) {
+      const realDt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+      update(realDt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    /* =========================================================================
+       15. BOOTSTRAP ON WINDOW LOAD
+       ========================================================================= */
+    window.addEventListener("resize", resizeCanvas);
+
+    window.onload = function () {
+      resizeCanvas();
+      SoundEngine.setUserMute(Boolean(saveData.muted));
+      updateMuteButtons();
+      renderHub();
+
+      // Initialize CrazyGames SDK v3 safely without blocking startup
+      CrazySDKBridge.init().catch(() => {});
+
+      lastFrameTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
